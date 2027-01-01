@@ -1,0 +1,112 @@
+// Multiplayer for up to four: the host runs every creature, everyone else sees what the host sees. Players connect straight to each other; a public PeerJS server only introduces them by room code.
+import * as THREE from 'three';
+import * as WD from './world.js';
+import { Avatar } from './avatar.js';
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), MAX = 4, RATE = 1 / 12, ABC = 'ABCDEFGHJKMNPQRTUVWXYZ', PRE = 'night-janitor-v5-', t1 = V(), t2 = V(), q1 = new THREE.Quaternion();
+const r3 = v => Math.round(v * 1000) / 1000, num = (v, a = -99, b = 99) => Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : 0, vec = (o, a, i = 0) => o.set(num(a?.[i]), num(a?.[i + 1]), num(a?.[i + 2])), arr = v => [r3(v.x), r3(v.y), r3(v.z)], hd = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+export const makeCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), v => ABC[v % ABC.length]).join('');
+// run fn with repeatable random numbers, so every player builds the same floor
+export function seeded(seed, fn) { const old = Math.random; let a = seed >>> 0; Math.random = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; seeded.real = old; try { return fn(); } finally { Math.random = old; seeded.real = null; } }
+export function unseeded(fn) { const now = Math.random; if (!seeded.real) return fn(); Math.random = seeded.real; try { return fn(); } finally { Math.random = now; } }
+const SAFE = new Set(['osc', 'noise', 'voice']), ONLY = new Set(['sitter', '096']);      // creatures that go for whoever looked
+let lib = null; const load = () => lib ??= new Promise((ok, no) => { if (window.Peer) return ok(); const s = document.createElement('script'); s.src = './vendor/peerjs.min.js'; s.onload = ok; s.onerror = () => { lib = null; no(new Error('load')); }; document.head.append(s); });
+// one reliable line to one player; long messages are sent in pieces
+class Line {
+  constructor(c, got, gone) { this.c = c; this.last = performance.now(); this.buf = ''; c.on('data', s => { if (typeof s !== 'string' || s.length > 20000) return; this.last = performance.now(); if (this.buf.length > 4e5) this.buf = ''; this.buf += s.slice(1); if (s[0] === '0') return; const b = this.buf; this.buf = ''; if (!b) return; let m; try { m = JSON.parse(b); } catch { return; } if (m && typeof m === 'object') try { got(m); } catch (e) { console.warn('message dropped', e); } }); let once = 0; this.end = () => { if (once++) return; clearInterval(this.hb); try { c.close(); } catch { } gone(); }; c.on('close', this.end); c.on('error', this.end); this.hb = setInterval(() => { this.raw('1'); if (performance.now() - this.last > 14000) this.end(); }, 1500); }
+  raw(s) { try { if (this.c.open) this.c.send(s); } catch { } }
+  send(m, skip) { if (skip && (this.c.dataChannel?.bufferedAmount || 0) > 150000) return; const s = JSON.stringify(m), N = 15000; for (let i = 0; i < s.length; i += N) this.raw((i + N >= s.length ? '1' : '0') + s.slice(i, i + N)); }
+}
+export class Net {
+  constructor(G, hook) { this.G = G; this.hook = hook; this.role = null; this.id = 0; this.P = new Map(); this.L = new Map(); this.t = 0; this.ev = []; this.dirty = new Set(); this.move = new Map(); this.sent = {}; this.focus = {}; this.A = {}; this.fx = {}; this.far = {}; addEventListener('pagehide', () => this.close()); }
+  get on() { return !!this.role; } get host() { return this.role === 'host'; } get guest() { return this.role === 'guest'; } get count() { return this.P.size + 1; }
+  // ---- connecting ----
+  async open(id) { await load(); const Q = new URLSearchParams(location.search), local = location.hostname === 'localhost' && Q.get('peer'); return new Promise((ok, no) => { const o = { debug: 0, ...(local ? { host: 'localhost', port: +local, path: '/', secure: false, config: { iceServers: [] } } : {}) }, p = id ? new window.Peer(id, o) : new window.Peer(o), T = setTimeout(() => { p.destroy(); no(new Error('timeout')); }, 15000); p.on('open', () => { clearTimeout(T); ok(p); }); p.on('error', e => { clearTimeout(T); no(e); this.onErr?.(e); }); }); }
+  async create() {
+    this.close(); for (let k = 0; ; k++) { const code = makeCode(); try { this.peer = await this.open(PRE + code); this.code = code; break; } catch (e) { if (e.type !== 'unavailable-id' || k > 3) throw e; } } this.role = 'host'; this.id = 0; this.peer.on('disconnected', () => { try { if (this.role) this.peer.reconnect(); } catch { } });
+    this.peer.on('connection', c => c.on('open', () => { let id = 1; while (this.P.has(id)) id++; if (id >= MAX) { c.send('1' + JSON.stringify({ t: 'full' })); setTimeout(() => c.close(), 400); return; } const l = new Line(c, m => this.fromGuest(id, m), () => { this.L.delete(id); this.drop(id); this.all({ t: 'left', id }); }); this.L.set(id, l); this.join(id); l.send({ t: 'hi', id, go: this.playing ? this.hook.floor() : null }); this.hook.changed(); })); return this.code;
+  }
+  async enter(code) {
+    this.close(); code = code.toUpperCase().replace(/[^A-Z]/g, ''); this.peer = await this.open(); return new Promise((ok, no) => { let fine = false; const bad = e => { if (!fine) { this.close(); no(e); } }, T = setTimeout(() => bad(new Error('timeout')), 15000); this.onErr = bad; const c = this.peer.connect(PRE + code, { reliable: true, serialization: 'raw' }); c.on('open', () => { const l = new Line(c, m => { if (m.t === 'full') { clearTimeout(T); bad(new Error('full')); return; } if (m.t === 'hi' && !fine) { fine = true; clearTimeout(T); this.onErr = null; this.role = 'guest'; this.code = code; this.id = num(m.id, 1, 3) | 0; this.join(0); this.hook.changed(); if (m.go) this.hook.go(m.go); ok(); return; } if (fine) this.fromHost(m); }, () => { const was = this.role; bad(new Error('closed')); if (was) { this.close(); this.hook.lost(); } }); this.L.set(0, l); }); });
+  }
+  close() { const L = [...this.L.values()]; this.role = null; this.playing = false; this.L.clear(); for (const l of L) { clearInterval(l.hb); l.end = () => { }; try { l.c.close(); } catch { } } for (const id of [...this.P.keys()]) this.drop(id); try { this.peer?.destroy(); } catch { } this.peer = null; this.ev = []; this.A = {}; }
+  join(id) { if (!this.P.has(id)) this.P.set(id, { id, ok: false, st: 'menu', r: 0, head: V(0, -9, 0), feet: V(0, -9, 0), fwd: V(0, 0, -1), yaw: 0, pitch: 0, hands: [null, null], tools: [null, null], noise: 0, motion: 0, safe: 0 }); }
+  drop(id) { const p = this.P.get(id); p?.av?.remove(); this.P.delete(id); this.hook.changed(); }
+  all(m, not) { for (const [id, l] of this.L) if (id !== not) l.send(m); }
+  tell(m) { this.all(m); }                                     // guests only have a line to the host, who passes it on
+  // ---- what each player is doing ----
+  me() {
+    const G = this.G, pl = G.player, H = (h, on) => on ? [...arr(h.pos), r3(h.q.x), r3(h.q.y), r3(h.q.z), r3(h.q.w)] : 0, T = t => { if (!t?.g.visible || !t.kind) return 0; const p = t.g.position, q = t.g.quaternion; return [['d', 'mop', 'cloth', 'soap'].indexOf(t.kind), ...arr(p), r3(q.x), r3(q.y), r3(q.z), r3(q.w), r3(Math.max(.1, -t.d.position.z))]; }, f = this.G.fwd;
+    const o = { s: G.state, r: G.room?.i || 0, h: arr(pl.head), f: arr(f), v: G.vr ? 1 : 0, n: r3(this.nz || 0), m: r3(this.mo || 0), H: [H(pl.hands[0], G.vr && pl.hands[0].ok), H(pl.hands[1], G.vr ? pl.hands[1].ok : pl.reach)], T: G.vr ? pl.hands.map(h => T(h.tool?.T)) : [0, T(G.clean.tools[1])], y: r3(pl.feet.y), g: G.grace > 0 ? 1 : 0 }; this.nz = this.mo = 0; return o;
+  }
+  state(id, m) {
+    const p = this.P.get(id); if (!p || typeof m !== 'object' || !m) return; p.ok = true; p.st = String(m.s).slice(0, 8); p.r = num(m.r, 0, 10) | 0; vec(p.head, m.h); p.feet.set(p.head.x, num(m.y), p.head.z); vec(p.fwd, m.f).normalize(); p.yaw = Math.atan2(-p.fwd.x, -p.fwd.z); p.pitch = Math.asin(num(p.fwd.y, -1, 1)); p.vr = !!m.v; p.noise = num(m.n, 0, 1); p.motion = num(m.m, 0, 9); p.grace = !!m.g; p.raw = m; if (p.st !== 'play') p.safe = Math.max(p.safe, performance.now() + 300);
+    for (let i = 0; i < 2; i++) { const h = m.H?.[i], t = m.T?.[i]; p.hands[i] = Array.isArray(h) ? { p: vec(V(), h), q: new THREE.Quaternion(num(h[3]), num(h[4]), num(h[5]), num(h[6])).normalize() } : null; p.tools[i] = Array.isArray(t) ? { k: ['d', 'mop', 'cloth', 'soap'][num(t[0], 0, 3) | 0], p: vec(V(), t, 1), q: new THREE.Quaternion(num(t[4]), num(t[5]), num(t[6]), num(t[7])).normalize(), l: num(t[8], .1, 3.5) } : null; }
+  }
+  live(p) { return p.ok && p.st === 'play' && performance.now() > p.safe; }
+  nearDoor(d, r) { for (const p of this.P.values()) if (p.ok && p.st === 'play' && Math.hypot(p.feet.x - d.x, p.feet.z - d.z) < r) return true; return false; }
+  allIn() { if (this.G.state !== 'play') return false; for (const p of this.P.values()) if (p.ok && ['play', 'pick', 'pause', 'dying'].includes(p.st) && p.feet.x < 50.35) return false; return true; }
+  waiting() { let n = 0; for (const p of this.P.values()) if (p.ok && ['play', 'pick', 'pause', 'dying'].includes(p.st) && p.feet.x < 50.35) n++; return n; }
+  // ---- messages ----
+  fromGuest(id, m) {
+    const k = m.t; if (k === 'p') this.state(id, m.p); else if (k === 'm' || k === 'x' || k === 'g' || k === 'd') { m.id = id; this.shared(m); this.all(m, id); } else if (k === 'full') this.refull = true;
+  }
+  fromHost(m) {
+    const G = this.G, k = m.t; if (k === 'w') { for (const [id, p] of m.P || []) if (id !== this.id) { if (!this.P.has(id)) { this.join(id); this.hook.changed(); } this.state(id, p); } for (const i in m.A || {}) this.snap(+i, m.A[i]); for (const e of m.E || []) this.event(e); if (m.o != null && G.state !== 'menu') this.hook.power(num(m.o, 0, 12)); this.ride = !!m.r; } else if (k === 'left') this.drop(m.id); else if (k === 'go') this.hook.go(m); else if (k === 'kill') { const A = G.anoms[m.i]; if (A && typeof G.snd[m.s] === 'function') G.kill(A, m.s); } else if (k === 'end') this.hook.end(!!m.win); else if (k === 'stop') { this.playing = false; this.hook.stop(); } else if (k === 'm' || k === 'x' || k === 'g' || k === 'd') { if (m.id !== this.id) this.shared(m); }
+  }
+  shared(m) {                                                  // cleaning, litter and deaths, from anyone
+    const G = this.G, C = G.clean, at = i => C.list[num(i, 0, 999) | 0]; if (m.seed !== G.seed) return;
+    if (m.t === 'm') for (const [i, d, s] of (m.L || []).slice(0, 40)) { const q = at(i); if (q && q.done < 1) C.show(q, num(d, 0, .99), num(s, 0, 1)); }
+    else if (m.t === 'x') { const q = at(m.i); if (q && !q.fin) C.finish(q, true); }
+    else if (m.t === 'g') for (const [i, x, y, z] of (m.L || []).slice(0, 8)) { const q = at(i); if (q?.k === 'trash' && !C.held.includes(q)) { q.far = performance.now() + 500; q.fly = false; q.pos.set(num(x), num(y), num(z)); } }
+    else if (m.t === 'd') { const p = V(num(m.x), 0, num(m.z)); seeded(num(m.q, 0, 4e9), () => G.gore.remains(p)); G.gore.burst(p.setY(1.1), 7, .9); if (G.room?.i === WD.roomAt(p)?.i) { G.scared = 1; G.gore.stain(.15); } if (G.state !== 'menu') G.say(`Janitor ${(num(m.id, 0, 3) | 0) + 1} is dead.`, 3); }
+  }
+  touch(m) { if (this.on) this.dirty.add(m); } done(m) { if (this.on) { this.dirty.delete(m); this.tell({ t: 'x', id: this.id, seed: this.G.seed, i: this.G.clean.list.indexOf(m) }); } }
+  died(p, q) { if (this.on) this.tell({ t: 'd', id: this.id, seed: this.G.seed, x: r3(p.x), z: r3(p.z), q }); }
+  go() { if (this.host) { this.playing = true; this.sent = {}; for (const p of this.P.values()) p.safe = performance.now() + 2500; this.all({ t: 'go', ...this.hook.floor() }); } }
+  // ---- every frame ----
+  tick(dt) {
+    if (!this.on) return; const G = this.G; this.nz = Math.max(this.nz || 0, G.noise); this.mo = Math.max(this.mo || 0, G.motion); for (const p of this.P.values()) { p.av ??= new Avatar(G, p.id); p.av.update(dt, p); } if ((this.t -= dt) > 0) return; this.t = RATE;
+    if (this.dirty.size) { const L = [...this.dirty].map(m => [G.clean.list.indexOf(m), r3(m.done), r3(m.soap || 0)]).filter(q => q[0] >= 0); this.dirty.clear(); this.tell({ t: 'm', id: this.id, seed: G.seed, L }); } const g = G.clean.list.map((m, i) => [i, m]).filter(([, m]) => m.k === 'trash' && m.done < 1 && (m.fly || G.clean.held.includes(m) || (m.mine && !(m.mine = 0)))); if (g.length) this.tell({ t: 'g', id: this.id, seed: G.seed, L: g.slice(0, 8).map(([i, m]) => { if (m.fly || G.clean.held.includes(m)) m.mine = 1; return [i, ...arr(m.pos)]; }) });
+    if (this.guest) { this.L.get(0)?.send({ t: 'p', p: this.me() }, true); return; }
+    const A = {}, mine = this.me(); this.fk = (this.fk || 0) + 1; for (let i = 1; i < 11; i++) { const d = WD.doors[i - 1], who = [...this.P.values()].filter(p => p.ok && (p.r === i || Math.hypot(p.feet.x - d.x, p.feet.z - d.z) < 2.6)).map(p => p.id + p.st).join(); if (!who) { this.sent[i] = null; continue; } const full = this.refull || who !== this.sent[i]?.who || (this.fk + i * 2) % 24 === 0; if (full) this.sent[i] = { who, L: [] }; if (!(G.state === 'dying' && G.by === G.anoms[i])) A[i] = this.pack(i, this.sent[i].L); } this.refull = false; const E = this.ev.splice(0), o = G.out > 0 ? r3(G.out) : 0, r = G.ride > 0 ? 1 : 0;
+    for (const [id, l] of this.L) l.send({ t: 'w', P: [[0, mine], ...[...this.P.values()].filter(p => p.id !== id && p.raw).map(p => [p.id, p.raw])], A, E, o, r }, !Object.keys(A).length);
+  }
+  // ---- creatures ----
+  nodes(A) { if (A.nl) return A.nl; const L = []; A.g.traverse(o => { if (o !== A.g) L.push(o); }); return A.nl = [A.g, ...L]; }
+  pack(i, was) {
+    const A = this.G.anoms[i], o = { k: A.id, f: r3(num(A.fear)) }, x = this.fx[i]; if (x?.li) { o.li = x.li; x.li = null; } if (this.G.scrapeBy === i) o.sc = 1; if (A.id === 'hush') o.pw = r3(WD.power[i].value); if (A.bl) { o.b = A.bl.flatMap(arr); return o; }
+    const N = []; this.nodes(A).forEach((n, j) => { const q = n.quaternion, p = n.position, s = n.scale, Q = [Math.round(q.x * 999), Math.round(q.y * 999), Math.round(q.z * 999), Math.round(q.w * 999)], X = [r3(p.x), r3(p.y), r3(p.z), r3(s.x), r3(s.y), r3(s.z), n.visible ? 1 : 0], kq = Q.join(), kx = X.join(), w = was[j] ??= []; const a = w[0] !== kq, b = w[1] !== kx; if (a || b) N.push(a && b ? [j, ...Q, ...X] : a ? [j, ...Q] : [j, ...X]); w[0] = kq; w[1] = kx; }); o.n = N; return o;
+  }
+  snap(i, o) {
+    const A = this.G.anoms[i]; if (!A || A.id !== o.k) return; const S = this.A[i] ??= { to: new Map() }; if (S.id !== A.id) { S.id = A.id; S.to = new Map(); } S.t = performance.now(); S.f = num(o.f, 0, 2); S.li = o.li; S.sc = o.sc; if (o.pw != null) S.pw = num(o.pw, 0, 1); if (o.b) S.b = o.b; const L = this.nodes(A); for (const e of o.n || []) { const n = L[e[0]]; if (!n || !e.every(Number.isFinite)) continue; const T = S.to.get(n) || {}; if (e.length !== 8) T.q = new THREE.Quaternion(e[1], e[2], e[3], e[4]).normalize(); if (e.length !== 5) { const k = e.length === 12 ? 5 : 1; T.p = V(num(e[k]), num(e[k + 1]), num(e[k + 2])); T.s = V(num(e[k + 3], 0, 5), num(e[k + 4], 0, 5), num(e[k + 5], 0, 5)); T.v = !!e[k + 6]; } S.to.set(n, T); }
+  }
+  event(e) { const G = this.G, [k, i, a, b] = e; if (k === 's') { if (typeof G.snd[a] === 'function' && Object.getPrototypeOf(G.snd).hasOwnProperty(a) && !['constructor', 'init', 'update', 'listen', 'at', 'pan'].includes(a) && Array.isArray(b)) G.snd[a](...b); } else if (k === 'f') { if (['blood', 'flame', 'ember', 'smoke', 'dust', 'spark'].includes(a) && Array.isArray(b) && !(b[1] > 60)) G.fx[a](...b); } else if (G.room?.i === i && G.state === 'play') { if (k === 'w') G.warn(String(a).slice(0, 60)); else if (k === 'y') G.say(String(a).slice(0, 120), num(b, 0, 8)); else if (k === 'b') G.blink = num(a, 0, .5); } }
+  // the host: every creature in reach of anyone, chasing one player at a time
+  hostRooms(dt, ctx) {
+    const G = this.G, now = performance.now(), real = { sees: G.sees, kill: G.kill, warn: G.warn, say: G.say, snd: G.snd, fx: G.fx, glow: G.glow, player: G.player }, me = { me: 1, id: 0, head: real.player.head, feet: real.player.feet, noise: G.noise, motion: G.motion, r: G.state === 'play' ? G.room?.i || 0 : 0 }; let fear = 0; G.scrapeBy = 0;
+    for (let i = 1; i < 11; i++) {
+      const A = G.anoms[i]; A.g.visible = true; if (G.state === 'dying' && A === G.by) { G.scene.add(A.g); continue; } if (A.g.parent !== WD.groups[i]) { WD.groups[i].add(A.g); A.reset(); }
+      const others = [...this.P.values()].filter(p => p.r === i && this.live(p) && !p.grace), L = [...(me.r === i ? [me] : []), ...others], see = WD.doors[i - 1].open > 0 || [...this.P.values()].some(p => p.ok && p.r === i); if (this.far[i] > 0 && (this.far[i] -= dt) <= 0 && !L.length) A.reset(); if (!L.length && !see && A.id !== 'clock') continue;
+      const at = A.id === 'weaver' ? A.p : A.id === 'seep' ? A.bl[0] : A.b && A.id !== 'sitter' && A.id !== 'clock' ? A.b.g.position : A.d ? A.d[0].g.position : A.g.position; let F = this.focus[i], f = F && L.find(p => p.id === F.id); if (L.length && (!f || now > F.t) && !(A.id === '096' && A.mad && f)) { f = [...L].sort((a, b) => hd(a.feet, at) - hd(b.feet, at))[0]; this.focus[i] = { id: f.id, t: now + 2600 }; } if (L.length > 1) { if (A.id === '939' || A.id === 'lodger') { const l = [...L].sort((a, b) => b.noise - a.noise)[0]; if (l.noise > .25) f = l; } if (A.id === 'bloom') f = [...L].sort((a, b) => b.motion - a.motion)[0]; }
+      const seen = (p, v, min) => { if (p.me) { G.player = real.player; const r = real.sees(v, min); G.player = fake; return r; } t1.subVectors(v, p.head); const d = t1.length(); return d < .01 || (t1.dot(p.fwd) / d >= Math.max(min, p.vr ? .6 : .5) && WD.los(p.head, v)); }; const fake = f ? { head: f.head, feet: f.feet } : { head: real.player.head, feet: real.player.feet }; if (A.id === '096' && !A.mad && L.length > 1) { A.b.head(t2); const s = L.find(p => seen(p, t2, .9)); if (s) { f = s; fake.head = s.head; fake.feet = s.feet; } }
+      const X = this.fx[i] ??= {}, cnt = {}, rec = (k, a, b) => { if (!others.length && !see) return; const key = k + a; if ((cnt[key] = (cnt[key] || 0) + 1) > 3 || this.ev.length > 70) return; if (k === 'f' && this.ev.filter(e => e[0] === 'f' && e[2] === a).length > 3) return; this.ev.push([k, i, a, b]); }, ser = a => a.map(v => v && typeof v === 'object' && 'x' in v ? { x: r3(v.x), y: r3(v.y || 0), z: r3(v.z) } : typeof v === 'number' ? r3(v) : typeof v === 'string' || Array.isArray(v) ? v : null);
+      const wrap = (o, k) => new Proxy(o, { get: (t, n) => typeof t[n] === 'function' ? (...a) => { if (!SAFE.has(n) || k === 's') rec(k, n, ser(a)); return t[n](...a); } : t[n] }), glow = me.r === i || WD.groups[i].visible ? real.glow : X.gl ??= { position: V(), color: new THREE.Color(), intensity: 0 }; if (glow !== real.glow) glow.intensity = 0; const g0 = real.glow.intensity, blink = G.blink, scr = G.scrape, n0 = G.noise, m0 = G.motion; let hit = null;
+      G.player = fake; G.noise = f?.noise || 0; G.motion = f?.motion || 0; G.snd = wrap(real.snd, 's'); G.fx = wrap(real.fx, 'f'); G.glow = glow; G.sees = (v, min) => { for (const p of L) if (seen(p, v, min)) { if (A.id === 'sitter') { f = p; } return true; } return false; }; G.warn = t => { if (ONLY.has(A.id) ? f?.me : me.r === i) real.warn(t); if (others.length && !(ONLY.has(A.id) && f?.me)) rec('w', t); }; G.say = (t, s) => { if (me.r === i) real.say(t, s); rec('y', t, s); }; G.kill = (B, s) => { hit = s; };
+      Object.assign(ctx, { in: L.length > 0, me: me.r === i ? me.feet : null }); ctx.head.copy(fake.head); ctx.feet.copy(fake.feet);
+      try { A.update(dt, G, ctx); } finally { Object.assign(G, real); G.noise = n0; G.motion = m0; }
+      if (glow.intensity > 0 && (glow !== real.glow || glow.intensity !== g0)) X.li = [...arr(glow.position), r3(glow.color.r), r3(glow.color.g), r3(glow.color.b), r3(glow.intensity)]; if (G.blink > blink) { rec('b', G.blink); if (me.r !== i) G.blink = blink; } if (G.scrape > scr) G.scrapeBy = i; else G.scrape = scr; if (me.r === i) fear = Math.max(fear, A.fear);
+      if (hit) { const T = A.id === 'clock' ? L : A.id === 'seep' ? L.filter(p => p.me) : A.id === 'bloom' ? L.filter(p => p.motion > .32) : f ? [f] : []; for (const p of T) { if (p.me) real.kill(A, hit); else { p.safe = now + 2600; this.L.get(p.id)?.send({ t: 'kill', i, s: hit }); } } if (L.every(p => T.includes(p))) this.far[i] = 1.7; }
+    }
+    ctx.me = undefined; ctx.head.copy(real.player.head); ctx.feet.copy(real.player.feet); return fear;
+  }
+  // a guest: move the creatures to where the host says they are
+  guestRooms(dt, ctx) {
+    const G = this.G, k = 1 - Math.exp(-dt * 14), now = performance.now(); let fear = 0;
+    for (let i = 1; i < 11; i++) {
+      const A = G.anoms[i], S = this.A[i], here = G.room?.i === i && G.state === 'play'; A.g.visible = true; if (G.state === 'dying' && A === G.by) { G.scene.add(A.g); continue; } if (A.g.parent !== WD.groups[i]) WD.groups[i].add(A.g); if (!S || S.id !== A.id || now - S.t > 1500) continue;
+      if (A.bl) { if (S.b) A.bl.forEach((b, j) => { t1.set(num(S.b[j * 3]), num(S.b[j * 3 + 1]), num(S.b[j * 3 + 2])); if (b.distanceTo(t1) > 1.5) b.copy(t1); else b.lerp(t1, k); }); ctx.in = true; ctx.me = here ? ctx.feet : null; A.update(dt, G, ctx); ctx.me = undefined; }
+      else { for (const [n, T] of S.to) { if (T.q) n.quaternion.slerp(T.q, k); if (T.p) { if (n.position.distanceTo(T.p) > 1.2) n.position.copy(T.p); else n.position.lerp(T.p, k); n.scale.copy(T.s); n.visible = T.v; } } A.mpl ??= (() => { const L = new Set(); A.g.traverse(o => { if (o.material?.userData.amb) L.add(o.material); }); return [...L]; })(); if ((A.mpt = (A.mpt || 0) - dt) < 0) { A.mpt = .12; const o = A.id === 'weaver' ? A.sp.position : A.b && A.id !== 'sitter' && A.id !== 'clock' ? A.b.g.position : A.d ? A.d[0].g.position : A.g.position; t2.copy(o).setY(1.3).lerp(t1.set(A.R.cx, 1.3, A.R.cz), .15); WD.probe(t2, A.amb); if (A.id === 'lantern') A.amb.multiplyScalar(2.2); } for (const m of A.mpl) m.userData.amb.value.copy(A.amb); }
+      if (S.li && (here || WD.groups[i].visible)) { G.glow.position.set(S.li[0], S.li[1], S.li[2]); G.glow.color.setRGB(S.li[3], S.li[4], S.li[5]); G.glow.intensity = num(S.li[6], 0, 12); } if (S.pw != null && here) WD.power[i].value = Math.min(WD.power[i].value, S.pw); if (S.sc && (A.b || A.d)) { G.scrape = .8; G.scrapeAt = (A.b || A.d[0]).g.position; } if (here) fear = Math.max(fear, S.f || 0);
+    } return fear;
+  }
+}

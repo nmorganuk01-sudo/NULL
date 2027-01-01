@@ -1,6 +1,6 @@
 # Night janitor
 
-A first-person SCP horror game for VR headsets, computers and phones. Clean ten rooms, survive what lives in them, and take the elevator to the next floor.
+A first-person SCP horror game for VR headsets, computers and phones. Clean ten rooms, survive what lives in them, and take the elevator to the next floor. Play alone or with up to three friends.
 
 ## Play in VR
 
@@ -38,6 +38,22 @@ Reach to the spot and squeeze the grip to take the tool. Let go and it clips bac
 | Mop | Over your left shoulder | Blood and spills on the floor |
 | Soap bottle | Left side of your waist | Cover blood and dirty walls first and they come off more than twice as fast |
 | Scrubbing brush | Right side of your waist | Dirty walls |
+
+## Play with friends
+
+Up to four people can clean the same floor. Headsets, computers and phones can play together.
+
+1. Everyone opens the game from the same web address.
+2. One person presses Host a game and reads out the five-letter code.
+3. The others type the code, press Join, and then play. In a headset, join on the page first, then press Enter VR.
+
+- You all see the same rooms, creatures and blood, and a mess one person cleans is clean for everyone.
+- When a teammate finishes a mess in your room you get its base pay, and your chain is topped up.
+- Run out of suits and you watch a teammate until somebody finishes a room. Then you come back with one suit. If everybody is out, the night is over.
+- The elevator leaves when everyone is inside.
+- Friends can join in the middle of a floor. If the host leaves, the game ends for everyone.
+
+There is no voice or text chat, so use a call. The free public PeerJS server introduces players by code. After that your devices connect directly, or through a PeerJS relay when they cannot, so the others can see your IP address. Only share a code with people you know.
 
 ## Pay and upgrades
 
@@ -94,4 +110,4 @@ This game is released under [CC BY-SA 3.0](https://creativecommons.org/licenses/
 
 The 3D designs are this game's own, and SCP-173 does not copy the sculpture from its original photo. The other ten creatures were made for this game.
 
-Bodies were built from the CC0 MakeHuman base mesh and shapes, then sculpted, painted and baked in Blender by script. The building's light was calculated in Blender Cycles. Furniture, surfaces and reflections are CC0 assets from https://polyhaven.com. Walking uses the Mixamo X Bot rig from the three.js examples. Engine: three.js (MIT).
+Bodies were built from the CC0 MakeHuman base mesh and shapes, then sculpted, painted and baked in Blender by script. The building's light was calculated in Blender Cycles. Furniture, surfaces and reflections are CC0 assets from https://polyhaven.com. Walking uses the Mixamo X Bot rig from the three.js examples. Engine: three.js (MIT). Multiplayer connections: PeerJS (MIT).

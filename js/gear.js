@@ -11,15 +11,21 @@ const SLOTS = [
   { k: 'mop', home: V(-.17, -.09, .21), q: dirQ(.16, -1, .05), r: .27, stow: .4, out: .82 },
   { k: 'soap', home: V(-.235, -.46, -.085), q: dirQ(-.12, 1, -.2), r: .17, stow: .1, out: .1 },
   { k: 'cloth', home: V(.215, -.46, -.085), q: dirQ(1, -.05, -.45), r: .17, stow: .1, out: .1 }];
-export class Gear {
-  constructor(scene, clean, G) {
-    this.G = G; this.clean = clean; this.yaw = null; const B = this.body = new THREE.Group(); scene.add(B); B.visible = false;
-    const suit = dyn(new THREE.Color(.62, .4, .035), { roughness: .5 }), web = dyn(0x0d0e0f, { roughness: .75 }), steel = dyn(0x8d9396, { metalness: .85, roughness: .35 }); this.mats = [suit, web, steel];
-    const torso = mesh(new THREE.LatheGeometry([[0, -.27], [.06, -.272], [.115, -.3], [.14, -.36], [.143, -.43], [.138, -.47], [.145, -.53], [.142, -.6], [.11, -.67], [0, -.7]].map(p => new THREE.Vector2(...p)).reverse(), 36), suit); { const P = torso.geometry.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i), t = Math.atan2(P.getZ(i), P.getX(i)), f = 1 + .025 * Math.sin(t * 7 + y * 40) * Math.sin(y * 60 + t * 2); P.setX(i, P.getX(i) * 1.06 * f); P.setZ(i, P.getZ(i) * .72 * f); } torso.geometry.computeVertexNormals(); }
+// yellow suit from chest to hips, with belt and shoulder straps; the origin is at the eyes
+export function torso() {
+  const g0 = new THREE.Group();
+    const suit = dyn(new THREE.Color(.62, .4, .035), { roughness: .5 }), web = dyn(0x0d0e0f, { roughness: .75 }), steel = dyn(0x8d9396, { metalness: .85, roughness: .35 }); 
+    const body = mesh(new THREE.LatheGeometry([[0, -.27], [.06, -.272], [.115, -.3], [.14, -.36], [.143, -.43], [.138, -.47], [.145, -.53], [.142, -.6], [.11, -.67], [0, -.7]].map(p => new THREE.Vector2(...p)).reverse(), 36), suit); { const P = body.geometry.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i), t = Math.atan2(P.getZ(i), P.getX(i)), f = 1 + .025 * Math.sin(t * 7 + y * 40) * Math.sin(y * 60 + t * 2); P.setX(i, P.getX(i) * 1.06 * f); P.setZ(i, P.getZ(i) * .72 * f); } body.geometry.computeVertexNormals(); }
     const ring = (y, rx, rz, h) => new THREE.CylinderGeometry(1, 1, h, 40, 1, true).scale(rx, 1, rz).translate(0, y, 0), box = (w, h, d, x, y, z, r = 0) => new THREE.BoxGeometry(w, h, d).rotateZ(r).translate(x, y, z);
     const belt = mesh(mergeGeometries([ring(-.5, .16, .113, .042), box(.085, .06, .07, -.195, -.53, -.07), box(.06, .05, .06, .17, -.5, -.065)].map(g => g.index ? g.toNonIndexed() : g)), web); web.side = 2;
     const strap = s => { const c = new THREE.CatmullRomCurve3([[.09, -.5, -.108], [.085, -.4, -.11], [.07, -.3, -.095], [.065, -.262, -.02], [.07, -.28, .08], [.03, -.42, .114], [-.05, -.5, .11]].map(p => V(p[0] * s, p[1], p[2]))), n = 30, P = [], I = []; for (let i = 0; i <= n; i++) { const p = c.getPoint(i / n); P.push(p.x - .016, p.y, p.z, p.x + .016, p.y, p.z); if (i < n) { const k = i * 2; I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return mesh(g, web); };
-    B.add(torso, belt, strap(1), strap(-1), mesh(box(.05, .046, .012, 0, -.5, -.116), steel));
+    g0.add(body, belt, strap(1), strap(-1), mesh(box(.05, .046, .012, 0, -.5, -.116), steel));
+    return { g: g0, mats: [suit, web, steel] };
+}
+export class Gear {
+  constructor(scene, clean, G) {
+    this.G = G; this.clean = clean; this.yaw = null; const B = this.body = new THREE.Group(); scene.add(B); B.visible = false;
+    const T = torso(); this.mats = T.mats; B.add(T.g); T.g.position.set(0, 0, 0);
     this.items = SLOTS.map(s => { const T = clean.kit(); return { ...s, T, by: -1, back: 1, len: s.stow, glow: 0, p: V(), rq: new THREE.Quaternion() }; });
   }
   get(k) { return this.items.find(t => t.k === k); }

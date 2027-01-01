@@ -24,7 +24,11 @@ export class Shift {
   cleaned(m) {                                                 // one mess done: the chain climbs, and working while afraid pays double
     const G = this.G, was = this.mult(); this.chain++; this.top = Math.max(this.top, this.chain); this.left = 1; const x = this.mult(), haz = (G.fear || 0) > .5, v = Math.round(BASE[m.k] * x * (haz ? 2 + .5 * this.lv('hazard') : 1) + (m.soap >= 1 ? 5 : 0)); this.pocket += v; G.snd.box(m.pos, this.chain); this.text(m.pos, '+' + money(v), haz ? 'hazard pay' : x > was ? 'x' + x + ' chain' : x > 1 ? 'x' + x : '', haz ? '#ff8a66' : '#e9d9a4'); if (x > was && G.vr) for (const h of G.player.hands) h.src?.gamepad?.hapticActuators?.[0]?.pulse?.(.35, 60);
   }
-  finish(R, n) {                                               // a whole room done: graded on time, one grade lost for every death in it
+  mate(m) {                                                    // a teammate did one in the same room: you get base pay, and your chain is topped up
+    if (this.G.room !== m.R || this.G.state !== 'play') return; const v = BASE[m.k]; this.pocket += v; if (this.chain) this.left = 1; this.text(m.pos, '+' + money(v), 'team pay', '#b9ad8c');
+  }
+  finish(R, n) { if (!this.time[R.i]) { this.grade[R.i] = ''; return ''; }
+                                                  // a whole room done: graded on time, one grade lost for every death in it
     const t = (this.time[R.i] || 0) / (this.G.vr ? 1.7 : 1) / Math.max(1, n); let g = t < 4.5 ? 0 : t < 7 ? 1 : t < 11 ? 2 : 3; g = Math.min(3, g + (this.fell[R.i] || 0)); this.grade[R.i] = 'SABC'[g]; this.pocket += [60, 35, 15, 5][g]; this.G.snd.stamp({ x: R.cx, y: 1.5, z: R.cz }); return this.grade[R.i];
   }
   bank() {

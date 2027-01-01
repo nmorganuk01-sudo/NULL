@@ -19,6 +19,8 @@ export const cellAt = (x, z) => (x < 0 || z < 0 || x >= W || z >= H) ? null : ce
 export const roomAt = p => cellAt(p.x, p.z);
 // Room-local spot. u runs along the door wall and v away from it, both 0-8 whatever the size of the room: places near a wall keep their distance to it and the middle stretches. Returns [x, z, turn].
 const fold = (q, L, a) => q < a ? q : q > 8 - a ? L - 8 + q : a + (q - a) / (8 - 2 * a) * (L - 2 * a), put2 = (R, u, v) => R.south ? [R.x0 + R.w - u, 15 + v, Math.PI] : [R.x0 + u, 10 - v, 0];
+// shuffle that gives the same order in every browser for the same random numbers
+export const mix = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 export const at = (R, u, v) => put2(R, fold(u, R.w, 2.35), fold(v, R.d, 2));
 const atF = (R, u, v) => put2(R, fold(u, R.w, 2.35), v > 6.9 ? R.d - 8 + v : (R.d < 8 && v > 5.4 ? v - .9 : v) + (R.off || 0));   // furniture keeps its spacing
 
