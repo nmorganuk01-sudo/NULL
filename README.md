@@ -22,9 +22,34 @@ Run this here, then open http://localhost:8000
 |---|---|---|---|
 | Move | Push off floors and walls with your hands | WASD, Shift to run, C to creep, Space to jump | Left thumb |
 | Look | Head, right stick snaps | Mouse | Right thumb |
-| Dust, mop, scrub | Hold trigger and sweep | Hold click on the mess | Hold a finger on the mess |
-| Litter | Squeeze grip, let go over the bin | Click to pick up, click to throw | Tap, then tap to throw |
-| Fallen chair | Hold trigger or grip near it | Hold click | Hold a finger on it |
+| Dust, mop, scrub | Grab the tool from your body and sweep | Hold click on the mess | Hold a finger on the mess |
+| Soap | Grab the bottle, aim, pull the trigger | F or right click | Hold Soap |
+| Litter and notes | Squeeze grip, let go over the bin | Click to pick up, click to throw | Tap, then tap to throw |
+| Choose an upgrade | Touch a card, or point and pull the trigger | 1, 2, 3 or click | Tap |
+| Fallen chair | Hold trigger or grip near it with an empty hand | Hold click | Hold a finger on it |
+
+### Your tools in VR
+
+Reach to the spot and squeeze the grip to take the tool. Let go and it clips back on. Either hand works, and you can hold two at once.
+
+| Tool | Where it is | What it cleans |
+|---|---|---|
+| Duster | Over your right shoulder | Cobwebs. The handle slides out when you point it at a ceiling corner |
+| Mop | Over your left shoulder | Blood and spills on the floor |
+| Soap bottle | Left side of your waist | Cover blood and dirty walls first and they come off more than twice as fast |
+| Scrubbing brush | Right side of your waist | Dirty walls |
+
+## Pay and upgrades
+
+- Every mess you clean pays. Cleaning quickly builds a chain that multiplies the pay, up to x4. The chain waits for you while you are in the hallway.
+- Working while your heart is pounding earns hazard pay, which is double.
+- Money is only yours once you walk out of the room alive. Die and you lose what you were carrying.
+- Each room gets a grade from S to C for speed. Every death in it costs a grade.
+- You choose one of three upgrades at the start of each floor and again when half of it is clean. They last until you start again from floor 1.
+- Your total earnings raise your rank, which changes the colour of your duster and soap.
+- Earlier cleaners left 12 notes. There is one to find on each floor.
+
+Progress is saved in your browser.
 
 ## The hallway
 

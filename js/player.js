@@ -41,14 +41,14 @@ export class Player {
     if (this.ground) { const f = Math.exp(-dt * 3.2); this.vel.x *= f; this.vel.z *= f; }
     const move = [V(), V()], cur = [V(), V()]; let any = false;
     this.hands.forEach((h, i) => {
-      const q = input[i]; h.ok = q.ok; if (!q.ok) { h.touch = false; h.was = false; return; } h.local.copy(q.pos); h.q.copy(q.quat).premultiply(new THREE.Quaternion().setFromAxisAngle(UP, this.rig.rotation.y)); h.grip = q.grip || q.trig; h.hold = q.grip; h.trig = q.trig; h.aim.copy(q.aim).premultiply(_y.setFromAxisAngle(UP, this.rig.rotation.y)); this.target(h, cur[i]); h.free = q.trig && G.toolOut; h.touch = false;
-      if (h.free) { h.last.copy(cur[i]); h.was = false; return; }
+      const q = input[i]; h.ok = q.ok; if (!q.ok) { h.touch = false; h.was = false; return; } h.local.copy(q.pos); h.q.copy(q.quat).premultiply(new THREE.Quaternion().setFromAxisAngle(UP, this.rig.rotation.y)); h.grip = q.grip || q.trig; h.hold = q.grip; h.trig = q.trig; h.aim.copy(q.aim).premultiply(_y.setFromAxisAngle(UP, this.rig.rotation.y)); this.target(h, cur[i]); h.free = !!h.tool && (q.trig || h.busy); h.touch = false;
+      if (h.free) { h.was = false; return; }
       const d = cur[i].clone().sub(h.last); d.y -= 2 * G0 * dt * dt; const s = this.sweep(h.last, d); if (s.hit) { if (h.was) move[i].subVectors(h.last, cur[i]); else { move[i].subVectors(s.p, cur[i]); G.slap(h, d.length() / dt, s.n); } this.vel.set(0, 0, 0); h.touch = true; any = true; }
     });
     const [L, R] = this.hands, both = (L.touch || L.was) && (R.touch || R.was), mv = move[0].clone().add(move[1]); if (both) mv.multiplyScalar(.5);
     if (mv.lengthSq() > 0) { const m = mv.length(); if (m > .6) mv.multiplyScalar(.6 / m); this.shift(mv, true); }
     this.hands.forEach((h, i) => {
-      if (!h.ok) return; this.target(h, cur[i]); if (h.free) { h.pos.copy(cur[i]); h.last.copy(cur[i]); return; }
+      if (!h.ok) return; this.target(h, cur[i]); if (h.free) { const s = this.sweep(h.last, cur[i].clone().sub(h.last), 1); h.last.copy(s.p.distanceTo(cur[i]) > .5 ? cur[i] : s.p); h.pos.copy(h.last); return; } // a working hand slides along walls and never pushes you
       const s = this.sweep(h.last, cur[i].clone().sub(h.last), both ? .03 : .03); if (s.hit) { h.last.copy(s.p); h.touch = true; } else h.last.copy(cur[i]);
       if (h.touch && h.last.distanceTo(cur[i]) > .75 && WD.los(this.head, cur[i])) { h.last.copy(cur[i]); h.touch = false; }
       h.pos.copy(h.last);

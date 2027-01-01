@@ -27,6 +27,7 @@ export class VFX {
   }
   dust(p, n = 6, s = .1) { for (let i = 0; i < n; i++) this.sm.add(p.x + R(s), p.y + R(s), p.z + R(s), R(.25), R(.15) + .05, R(.25), .9 + Math.random(), .08, .34, .42, .39, .34, .22, .05, 1.5); for (let i = 0; i < n; i++) this.sm.add(p.x + R(s), p.y + R(s), p.z + R(s), R(.4), R(.3), R(.4), 1 + Math.random(), .018, .01, .62, .6, .55, .7, .7, 1.2); }
   suds(p, n = 5) { for (let i = 0; i < n; i++) this.sp.add(p.x + R(.14), p.y + .03, p.z + R(.14), R(.35), .5 + Math.random() * .6, R(.35), .5 + Math.random() * .4, .025, .015, .35, .45, .5, .6, 4, .5); }
+  jet(p, d, n = 3) { for (let i = 0; i < n; i++) this.sp.add(p.x, p.y, p.z, d.x * 5 + R(.35), d.y * 5 + R(.35) + .4, d.z * 5 + R(.35), .32 + Math.random() * .2, .012, .03, .62, .58, .56, .75, 6, .4); }
   shine(p, n = 16, c = [1, .86, .5]) { for (let i = 0; i < n; i++) this.sp.add(p.x + R(.3), p.y + R(.25), p.z + R(.3), R(.35), .25 + Math.random() * .6, R(.35), .7 + Math.random() * .7, .05, .01, ...c, .9, .2, 1); }
   ember(p) { this.sp.add(p.x + R(.04), p.y, p.z + R(.04), R(.1), .35 + Math.random() * .4, R(.1), .8 + Math.random(), .022, .006, 1.6, .55, .12, 1, -.1, .4); }
   flame(p) { this.sp.add(p.x + R(.012), p.y, p.z + R(.012), R(.02), .22, R(.02), .32, .1, .03, 1.4, .6, .16, .55); }

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Night janitor</title>
-<meta name="claude:search" content="Night janitor: a first-person SCP horror game for VR headsets, computers and phones. You clean a dark, blood-stained hallway of ten rooms at night: dust cobwebs, mop up blood, scrub walls, bin litter and severed limbs. Each room holds something different with its own survival rule, including SCP-173, SCP-096, SCP-049, SCP-939 and SCP-106. Jumpscares, gore and danger signs up to 10. Clean all ten and the elevator takes you to a harder floor. In VR you move by pushing off surfaces with your hands.">
+<meta name="claude:search" content="Night janitor: a first-person SCP horror game for VR headsets, computers and phones. You clean a dark, blood-stained hallway of ten rooms at night: dust cobwebs, mop up blood, scrub walls, bin litter and severed limbs. Each room has its own creature and survival rule, including SCP-173, SCP-096, SCP-049, SCP-939 and SCP-106. Jumpscares, gore and danger signs up to 10. Build chains for pay and pick upgrades between floors. In VR you push off surfaces to move and grab tools from your body.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500&display=swap">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
@@ -25,7 +25,7 @@ button:disabled{opacity:.4;cursor:default}button[aria-pressed=true]{box-shadow:i
 #menu>div{margin-block:auto;width:min(470px,100%);padding:28px clamp(18px,5vw,64px);padding-right:18px;box-sizing:content-box;display:grid;gap:15px}
 dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 14px}dt{font:700 20px/1.3 "Barlow Condensed",Arial,sans-serif;color:var(--y)}dd{margin:0}
 #menu small{font-size:14px;color:#b4beb8;line-height:1.4}#menu a{color:inherit}
-#vrnote{font-size:15px;color:#d5dbd4}#flash{font-size:15px;color:#ff9a86}#flash b{font-size:17px}
+#rank{color:var(--y);font-size:16px}#rank:empty{display:none}#vrnote{font-size:15px;color:#d5dbd4}#flash{font-size:15px;color:#ff9a86}#flash b{font-size:17px}
 #hud{position:fixed;inset:0;pointer-events:none}
 #hud:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 80% 90% at 50% 47%,transparent 66%,#050606b0 90%,#050606e0 100%)}
 #hud:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 45%,#5a0805);opacity:calc(var(--fear)*.45)}
@@ -34,25 +34,30 @@ dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 14px}d
 #hint{position:absolute;left:50%;top:calc(50% + 20px);transform:translateX(-50%);font-size:17px;text-shadow:0 1px 4px #000;white-space:nowrap}#warn{position:absolute;left:50%;top:13%;transform:translateX(-50%);font:700 44px "Barlow Condensed",Arial,sans-serif;color:#ff6a55;opacity:0;z-index:2;white-space:nowrap}#warn.on{opacity:1}
 #tabwrap{position:absolute;left:max(16px,2vw);top:16px;z-index:3;pointer-events:auto;cursor:pointer;border:7px solid #1a1d1e;border-radius:9px;line-height:0;box-shadow:0 6px 24px #000a}#tab{width:clamp(170px,17vw,232px);height:auto}
 #tabwrap.small{height:76px;overflow:hidden}
+#pay{position:absolute;right:max(18px,2vw);top:16px;text-align:right;font:600 20px/1.2 "Barlow Condensed",Arial,sans-serif;text-shadow:0 1px 5px #000;color:#d9cfae}#pay>b{display:block;font-size:34px;line-height:1;color:var(--ink)}#chain{margin-top:10px}#chain b{font-size:42px;line-height:1;color:var(--y);margin-right:8px}#chain i{display:block;height:4px;margin-top:5px;background:#c9a24a;transform-origin:right}
+#cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-width:760px}#cards button{display:grid;grid-template-rows:auto 1fr auto;gap:10px;min-height:190px;padding:18px;text-align:left;background:#14120d;border:2px solid #6d5522;font:500 17px/1.4 Barlow,Arial,sans-serif}#cards button:hover,#cards button:focus-visible{border-color:var(--y);background:#221d11}#cards b{font-size:28px;line-height:1;color:var(--y)}#cards small{color:#b9ad8c}
 .pad{display:none;position:absolute;right:18px;bottom:22px;gap:12px;pointer-events:auto;z-index:3}.pad button{width:74px;height:74px;padding:0;border-radius:50%;background:#1d2523c0;touch-action:none;user-select:none}
 #stick{display:none;position:absolute;width:112px;height:112px;margin:-56px;border:2px solid #fff6;border-radius:50%}#stick i{position:absolute;left:31px;top:31px;width:46px;height:46px;border-radius:50%;background:#fff7}
 @media(pointer:coarse){.pad{display:flex}.keys{display:none}#dot{display:none}}
 @media(pointer:fine){.tch{display:none}}
+@media(max-width:620px){#cards{grid-template-columns:1fr}#cards button{min-height:0;gap:4px;padding:13px 16px}#pay{font-size:17px}#pay>b{font-size:27px}#chain b{font-size:32px}}
 @media(max-aspect-ratio:1/1){#menu{background:linear-gradient(0deg,#080c0bf5 0,#080c0be8 52%,#080c0b00 82%)}#menu>div{margin-block:auto 0;gap:13px;padding-bottom:20px}#menu dd{font-size:15px}h1{font-size:44px}#hud:before{background:radial-gradient(ellipse 96% 82% at 50% 47%,transparent 66%,#050606d0 94%)}}
 @media(max-height:620px) and (orientation:landscape){h1{font-size:38px}#menu dd,#menu dt{font-size:15px}#menu>div{gap:10px;padding-block:12px}#tab{width:130px}}
 </style></head>
 <body>
 <canvas id="c" tabindex="0" aria-label="Game view"></canvas>
-<div id="hud" hidden><div id="tabwrap" aria-label="Cleaning tablet"></div><div id="dot"></div><div id="hint"></div><div id="warn" role="alert"></div><div id="say" role="status"></div><div id="stick"><i></i></div><div class="pad"><button id="brun">Run</button><button id="bjump">Jump</button></div></div>
+<div id="hud" hidden><div id="tabwrap" aria-label="Cleaning tablet"></div><div id="dot"></div><div id="hint"></div><div id="warn" role="alert"></div><div id="say" role="status"></div><div id="pay"><b></b><span></span><div id="chain" hidden><b></b><span></span><i></i></div></div><div id="stick"><i></i></div><div class="pad"><button id="bsoap">Soap</button><button id="brun">Run</button><button id="bjump">Jump</button></div></div>
 <main id="menu" hidden><div>
   <h1>Night janitor</h1>
   <p>You clean the ten rooms nobody else will go into. Something lives in each one. Finish them all, then take the elevator up.</p>
-  <dl><dt>Cobwebs</dt><dd>Sweep them out of the ceiling corners.</dd><dt>Spills and walls</dt><dd>Mop up the blood and scrub the handprints.</dd><dt>Litter</dt><dd>Throw it in the bin by the door, limbs included.</dd><dt>Door signs</dt><dd>One rule and a danger level out of 10. Follow the rule and you live.</dd></dl>
+  <dl><dt>Cobwebs</dt><dd>Sweep them out of the ceiling corners.</dd><dt>Blood</dt><dd>Mop the floor, scrub the walls. Soap it first and it comes off twice as fast.</dd><dt>Litter</dt><dd>Throw it in the bin by the door, limbs included.</dd><dt>Door signs</dt><dd>One rule and a danger level out of 10. Follow the rule and you live.</dd><dt>Pay</dt><dd>Work fast to build a chain. It is only yours once you leave the room alive.</dd></dl>
+  <p id="rank"></p>
   <div class="row"><button class="go" id="vr" hidden>Enter VR</button><button class="go" id="play">Play on this screen</button><button id="reset" hidden>Start from floor 1</button></div>
   <p id="flash"><b>Warning:</b> gore, sudden loud jumpscares and flashing lights. Headphones make it worse.</p>
   <p id="vrnote"></p>
-  <small><span class="keys">WASD to move, mouse to look, hold click to clean, click to pick up and throw. Shift to run, C or Ctrl to creep, Space to jump, Tab for the tablet.</span><span class="tch">Left thumb moves, right thumb looks. Touch and hold a mess to clean it.</span><br>Free fan game, licensed <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>. Based on the SCP Foundation wiki: <a href="https://scp-wiki.wikidot.com/scp-173" target="_blank" rel="noopener">SCP-173</a> by Moto42, <a href="https://scp-wiki.wikidot.com/scp-096" target="_blank" rel="noopener">SCP-096</a> by Dr Dan, <a href="https://scp-wiki.wikidot.com/scp-049" target="_blank" rel="noopener">SCP-049</a> by Gabriel Jade and djkaktus, <a href="https://scp-wiki.wikidot.com/scp-939" target="_blank" rel="noopener">SCP-939</a> by Adam Smascher and EchoFourDelta, <a href="https://scp-wiki.wikidot.com/scp-106" target="_blank" rel="noopener">SCP-106</a> by Dr Gears. The 3D designs and the other ten creatures are original.</small>
+  <small><span class="keys">WASD to move, mouse to look, hold click to clean, F or right click to squirt soap, click to pick up and throw. Shift to run, C or Ctrl to creep, Space to jump, Tab for the tablet.</span><span class="tch">Left thumb moves, right thumb looks. Touch and hold a mess to clean it. Hold Soap to squirt the nearest one in view.</span><br>Free fan game, licensed <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>. Based on the SCP Foundation wiki: <a href="https://scp-wiki.wikidot.com/scp-173" target="_blank" rel="noopener">SCP-173</a> by Moto42, <a href="https://scp-wiki.wikidot.com/scp-096" target="_blank" rel="noopener">SCP-096</a> by Dr Dan, <a href="https://scp-wiki.wikidot.com/scp-049" target="_blank" rel="noopener">SCP-049</a> by Gabriel Jade and djkaktus, <a href="https://scp-wiki.wikidot.com/scp-939" target="_blank" rel="noopener">SCP-939</a> by Adam Smascher and EchoFourDelta, <a href="https://scp-wiki.wikidot.com/scp-106" target="_blank" rel="noopener">SCP-106</a> by Dr Gears. The 3D designs and the other ten creatures are original.</small>
 </div></main>
+<div id="pick" class="over" hidden><h2></h2><p></p><div id="cards"></div></div>
 <div id="pause" class="over" hidden><h2>Paused</h2><div class="row"><button class="go" id="resume">Resume</button><button id="quit">Quit to menu</button></div></div>
 <div id="end" class="over" hidden><h2></h2><p></p><small></small><div class="row"><button class="go" id="again">Try again</button><button id="back">Main menu</button></div></div>
 <div id="load"><h1>Night janitor</h1><div id="bar"><i></i></div><span role="status">Loading the building</span></div>
