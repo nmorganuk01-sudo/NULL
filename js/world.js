@@ -35,7 +35,7 @@ for (let z = 0; z < H; z++) for (let x = 0; x < W;) { if (cells[z * W + x]) { x+
 // Room doors slide up; the elevator has two leaves that part.
 export const doors = ROOMS.map(R => ({ R, x: R.door.x, z: R.door.z, open: 0, b: addCol(R.door.x - 1, 0, R.door.z - .1, R.door.x + 1, DOOR_H, R.door.z + .1) }));
 export const lift = { open: 0, x: 49.5, z: 12.5, b: addCol(49.4, 0, 11, 49.6, DOOR_H, 14) };
-export function setDoor(d, o) { d.open = o; const up = o > .5; d.b[1] = up ? 20 : 0; d.b[4] = up ? 21 : DOOR_H; if (d.mesh) d.mesh.position.y = o * (DOOR_H - .1); if (d.leaf) d.leaf.forEach((m, i) => { m.position.z = 12.5 + (i ? .75 : -.75) * (1 + o * .96); }); }
+export function setDoor(d, o) { d.open = o; const up = o > .5 && !d.lock; d.b[1] = up ? 20 : 0; d.b[4] = up ? 21 : DOOR_H; if (d.mesh) d.mesh.position.y = o * (DOOR_H - .1); if (d.leaf) d.leaf.forEach((m, i) => { m.position.z = 12.5 + (i ? .75 : -.75) * (1 + o * .96); }); }
 
 // Segment (sphere of radius r) against boxes: nearest hit {t, n} or null.
 const _n = new THREE.Vector3();

@@ -59,6 +59,7 @@ There is no voice or text chat, so use a call. The free public PeerJS server int
 
 - Every mess you clean pays. Cleaning quickly builds a chain that multiplies the pay, up to x4. The chain waits for you while you are in the hallway.
 - Working while your heart is pounding earns hazard pay, which is double.
+- The door locks behind you when you go in. It opens when the whole room is clean. If you die you wake up in the hallway, and what you cleaned stays clean.
 - Money is only yours once you walk out of the room alive. Die and you lose what you were carrying.
 - Each room gets a grade from S to C for speed. Every death in it costs a grade.
 - You choose one of three upgrades at the start of each floor and again when half of it is clean. They last until you start again from floor 1.
@@ -79,7 +80,7 @@ Floor 1, in room order:
 
 1. The Lantern: do not let it touch you.
 2. The Sitter: do not stare at the painting.
-3. The Hourkeeper: when the bell rings, leave the room.
+3. The Hourkeeper: when the bell rings, get back to the door.
 4. SCP-049: its touch kills, keep away from it.
 5. The Bloom: when it opens, freeze.
 6. SCP-173: do not look away from it. You blink every few seconds.
