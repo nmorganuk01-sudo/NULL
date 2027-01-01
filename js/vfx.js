@@ -20,7 +20,7 @@ class Pool {
 const R = (a = 1) => (Math.random() - .5) * 2 * a;
 export class VFX {
   constructor(scene) {
-    this.sm = new Pool(scene, 420, false, smokeTex()); this.sp = new Pool(scene, 420, true, null);
+    this.sm = new Pool(scene, 420, false, smokeTex()); this.sp = new Pool(scene, 420, true, null); this.bd = new Pool(scene, 260, false, null);
     const n = 520, p = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) p[i] = Math.random() * 9; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
     this.mu = { t: { value: 0 }, cam: { value: new THREE.Vector3() }, dir: { value: new THREE.Vector3(0, 0, -1) }, h: { value: 600 }, amb: { value: .1 } };
     this.motes = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: this.mu, vertexShader: 'uniform float t,h,amb; uniform vec3 cam,dir; varying float a; void main(){ vec3 q=position+vec3(sin(t*.13+position.y*3.),t*.03+.3*sin(t*.2+position.x),cos(t*.11+position.z*2.))*.35; q=mod(q-cam+4.5,9.)-4.5; float d=length(q); float l=smoothstep(.84,.95,dot(q/max(d,.01),dir)); a=(l*.5+amb*.5)*smoothstep(4.5,2.,d)*smoothstep(.2,.7,d); vec4 p=modelViewMatrix*vec4(q+cam,1.); gl_Position=projectionMatrix*p; gl_PointSize=max(1.,(.004+.005*fract(position.x*7.))*h*projectionMatrix[1][1]/max(.2,-p.z)); }', fragmentShader: 'varying float a; void main(){ float d=max(0.,1.-length(gl_PointCoord-.5)*2.); gl_FragColor=vec4(vec3(1.,.93,.8)*a*d*.55,1.); }' })); this.motes.frustumCulled = false; scene.add(this.motes);
@@ -31,8 +31,9 @@ export class VFX {
   ember(p) { this.sp.add(p.x + R(.04), p.y, p.z + R(.04), R(.1), .35 + Math.random() * .4, R(.1), .8 + Math.random(), .022, .006, 1.6, .55, .12, 1, -.1, .4); }
   flame(p) { this.sp.add(p.x + R(.012), p.y, p.z + R(.012), R(.02), .22, R(.02), .32, .1, .03, 1.4, .6, .16, .55); }
   smoke(p, c = .02, s = .5, a = .5) { this.sm.add(p.x + R(.2), p.y + R(.35), p.z + R(.2), R(.16), .1 + Math.random() * .18, R(.16), 1.5 + Math.random(), s * .6, s * 1.5, c, c, c * 1.15, a, 0, .6); }
+  blood(p, n = 6, s = .1, v = 1) { for (let i = 0; i < n; i++) { const k = .5 + Math.random(); this.bd.add(p.x + R(s), p.y + R(s), p.z + R(s), R(.9) * v, (R(.8) + .5) * v, R(.9) * v, .8 + Math.random() * .5, .016 * k + .012, .012, .15 * k, .004, .003, 1, 9.5, .2); } }
   spark(p, n = 14) { for (let i = 0; i < n; i++) this.sp.add(p.x, p.y, p.z, R(1.6), R(1) + .4, R(1.6), .3 + Math.random() * .5, .02, .008, 1.6, 1.2, .6, 1, 6, .3); }
-  update(dt, cam, dir, h, amb) { this.sm.update(dt, h); this.sp.update(dt, h); this.mu.t.value += dt; this.mu.cam.value.copy(cam); this.mu.dir.value.copy(dir); this.mu.h.value = h / 2; this.mu.amb.value = amb; }
+  update(dt, cam, dir, h, amb) { this.sm.update(dt, h); this.sp.update(dt, h); this.bd.update(dt, h); this.mu.t.value += dt; this.mu.cam.value.copy(cam); this.mu.dir.value.copy(dir); this.mu.h.value = h / 2; this.mu.amb.value = amb; }
 }
 // Erodes a transparent decal or web as it is cleaned. value 0 = whole, 1 = gone.
 export function dissolve(m) { const u = m.userData.gone = { value: 0 }; m.onBeforeCompile = s => { s.uniforms.uGone = u; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGone; float hs(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);} float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+1.),f.x),f.y);}').replace('#include <map_fragment>', '#include <map_fragment>\n{ float q=ns(vMapUv*7.)*.6+ns(vMapUv*19.)*.3+.05; diffuseColor.a*=smoothstep(uGone*1.15-.16,uGone*1.15,q+.001); }'); }; m.userData.key = 'ds'; return m; }

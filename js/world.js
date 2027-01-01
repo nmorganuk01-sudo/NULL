@@ -2,28 +2,31 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 
-export const W = 54, H = 25, HH = 3.2, DOOR_H = 2.3;
+export const W = 54, H = 29, HH = 3.2, DOOR_H = 2.3;
 export const HALL = { i: 0, n: 'Hallway', r: [2, 11, 47, 3], h: HH, wall: 'worn', floor: 'check', c: [.55, .2, .1] };
-const LOOK = [['Office', 'plaster', 'check', [.2, .35, .5]], ['Ward', 'tile', 'terra', [.2, .45, .4]], ['Laboratory', 'tile', 'check', [.5, .5, .2]], ['Canteen', 'tile', 'check', [.6, .3, .1]], ['Library', 'worn', 'wood', [.35, .15, .1]],
-  ['Workshop', 'wall', 'floor', [.6, .45, .08]], ['Lounge', 'worn', 'wood', [.4, .12, .12]], ['Archive', 'plaster', 'floor', [.25, .3, .35]], ['Classroom', 'plaster', 'wood', [.15, .35, .25]], ['Store room', 'wall', 'floor', [.5, .3, .1]]];
-// rooms 1-5 are on the left of the hallway, 6-10 on the right
-export const ROOMS = LOOK.map(([n, wall, floor, c], i) => { const k = i % 5, south = i > 4, x0 = 3 + 9 * k, z0 = south ? 15 : 2; return { i: i + 1, n, wall, floor, c, h: HH, south, x0, z0, r: [x0, z0, 8, 8], cx: x0 + 4, cz: z0 + 4, door: { x: x0 + 4, z: south ? 14.5 : 10.5 } }; });
+// [name, wall, floor, stripe, width, depth]. Odd rooms are on the left of the hallway and the next even room is opposite.
+const LOOK = [['Office', 'plaster', 'check', [.2, .35, .5], 8, 8], ['Ward', 'tile', 'terra', [.2, .45, .4], 8, 9], ['Laboratory', 'tile', 'check', [.5, .5, .2], 6, 7], ['Workshop', 'wall', 'floor', [.6, .45, .08], 6, 8], ['Library', 'worn', 'wood', [.35, .15, .1], 10, 10],
+  ['Canteen', 'tile', 'check', [.6, .3, .1], 10, 13], ['Lounge', 'worn', 'wood', [.4, .12, .12], 8, 7], ['Archive', 'plaster', 'floor', [.25, .3, .35], 8, 10], ['Classroom', 'plaster', 'wood', [.15, .35, .25], 10, 9], ['Store room', 'wall', 'floor', [.5, .3, .1], 10, 8]];
+const X0 = [3, 12, 19, 30, 39];
+export const ROOMS = LOOK.map(([n, wall, floor, c, w, d], i) => { const south = !!(i & 1), x0 = X0[i >> 1], z0 = south ? 15 : 10 - d; return { i: i + 1, n, wall, floor, c, h: HH, south, x0, z0, w, d, r: [x0, z0, w, d], cx: x0 + w / 2, cz: z0 + d / 2, door: { x: x0 + w / 2, z: south ? 14.5 : 10.5 } }; });
 export const CAB = { i: 0, n: 'Elevator', r: [50, 11, 3, 3], h: 2.6, wall: 'metal', floor: 'floor', c: [.3, .3, .3] };
 const DOORW = { i: 0, n: '', h: DOOR_H, wall: 'metal', floor: 'floor', c: [.3, .3, .3] };
-const gaps = [...ROOMS.map(R => [R.x0 + 3, R.south ? 14 : 10, 2, 1]), [49, 11, 1, 3]];
+const gaps = [...ROOMS.map(R => [R.door.x - 1, R.south ? 14 : 10, 2, 1]), [49, 11, 1, 3]];
 export const cells = new Array(W * H).fill(null);
 const fill = (r, v) => { for (let z = r[1]; z < r[1] + r[3]; z++) for (let x = r[0]; x < r[0] + r[2]; x++) cells[z * W + x] = v; };
 [HALL, CAB, ...ROOMS].forEach(r => fill(r.r, r)); gaps.forEach(d => fill(d, DOORW));
 export const cellAt = (x, z) => (x < 0 || z < 0 || x >= W || z >= H) ? null : cells[(z | 0) * W + (x | 0)];
 export const roomAt = p => cellAt(p.x, p.z);
-// Room-local spot: u 0-8 along the wall, v 0-8 away from the door. Returns [x, z, turn].
-export const at = (R, u, v) => R.south ? [R.x0 + 8 - u, 15 + v, Math.PI] : [R.x0 + u, 10 - v, 0];
+// Room-local spot. u runs along the door wall and v away from it, both 0-8 whatever the size of the room: places near a wall keep their distance to it and the middle stretches. Returns [x, z, turn].
+const fold = (q, L, a) => q < a ? q : q > 8 - a ? L - 8 + q : a + (q - a) / (8 - 2 * a) * (L - 2 * a), put2 = (R, u, v) => R.south ? [R.x0 + R.w - u, 15 + v, Math.PI] : [R.x0 + u, 10 - v, 0];
+export const at = (R, u, v) => put2(R, fold(u, R.w, 2.35), fold(v, R.d, 2));
+const atF = (R, u, v) => put2(R, fold(u, R.w, 2.35), v > 6.9 ? R.d - 8 + v : (R.d < 8 && v > 5.4 ? v - .9 : v) + (R.off || 0));   // furniture keeps its spacing
 
 // ---------- collision ----------
 export const boxes = [], props = [];
 export const addCol = (x0, y0, z0, x1, y1, z1, prop) => { const b = [x0, y0, z0, x1, y1, z1]; boxes.push(b); if (prop) props.push(b); return b; };
 export const dropCol = b => { for (const L of [boxes, props]) { const i = L.indexOf(b); if (i >= 0) L.splice(i, 1); } };
-addCol(-20, -2, -20, W + 20, 0, H + 20);
+addCol(-20, -2, -20, W + 20, 0, H + 20); addCol(-20, 0, -20, W + 20, 8, 0); addCol(-20, 0, H, W + 20, 8, H + 20); addCol(-20, 0, -20, 0, 8, H + 20); addCol(W, 0, -20, W + 20, 8, H + 20);
 for (let z = 0; z < H; z++) for (let x = 0; x < W;) { if (cells[z * W + x]) { x++; continue; } let e = x; while (e < W && !cells[z * W + e]) e++; addCol(x, 0, z, e, 8, z + 1); x = e; }
 [HALL, CAB, ...ROOMS].forEach(({ r, h }) => addCol(r[0], h, r[1], r[0] + r[2], h + 1, r[1] + r[3])); gaps.forEach(r => addCol(r[0], DOOR_H, r[1], r[0] + r[2], 8, r[1] + r[3]));
 
@@ -115,14 +118,14 @@ export const isNav = (x, z) => !!nav[(z | 0) * W + (x | 0)];
 // ---------- lighting ----------
 // Lamp light per vertex comes from Blender (assets/light.bin). light() is the rough fallback used if that file does not match.
 export const lamps = [], emerg = [];
-for (let k = 0; k < 7; k++) lamps.push({ x: 5 + 6.6 * k, y: HH - .12, z: 12.5, on: [1, .5, .9, 0, .8, .35, 1][k], rot: 1, c: [1, .9, .74], s: 0 }); lamps.push({ x: 51.5, y: 2.5, z: 12.5, on: .8, rot: 0, c: [.95, 1, .95], s: 0 });
-const tone = [[1, .93, .8], [.85, 1, .95], [.86, .97, 1], [1, .9, .74], [1, .8, .55]];
-ROOMS.forEach((R, i) => { const [x, z] = at(R, 4, 3.6), [x2, z2] = at(R, [1.8, 6.2, 2, 6, 1.8][i % 5], 6.3); lamps.push({ x, y: HH - .12, z, on: 1, rot: 1, c: tone[i % 5], s: R.i }, { x: x2, y: HH - .12, z: z2, on: i % 3 === 0 ? .35 : 0, rot: 0, c: tone[i % 5], s: R.i }); });
-for (const x of [3, 15.5, 27, 38, 48]) emerg.push({ x, y: 2.75, z: 11.15, s: 0 }); ROOMS.forEach(R => { const [x, z] = at(R, 7.2, .18); emerg.push({ x, y: 2.75, z, s: R.i }); });
+for (let k = 0; k < 7; k++) lamps.push({ x: 5 + 6.6 * k, y: HH - .12, z: 12.5, on: [.9, .25, .8, 0, .7, .15, .9][k], rot: 1, c: [1, .88, .68], s: 0 }); lamps.push({ x: 51.5, y: 2.5, z: 12.5, on: .8, rot: 0, c: [.95, 1, .9], s: 0 });
+const tone = [[1, .9, .72], [.8, 1, .9], [.84, .96, 1], [1, .84, .62], [1, .74, .48]];
+ROOMS.forEach((R, i) => { const L = (u, v, on, rot = 1) => { const [x, z] = at(R, u, v); lamps.push({ x, y: HH - .12, z, on, rot, c: tone[i % 5], s: R.i }); }; if (R.w * R.d > 95) { L(2.6, 2.6, .8); L(5.4, 2.6, 0); L(5.4, 5.4, .7); L(2.6, 5.4, .2); if (R.d > 11) L(4, 6.9, 0); } else { L(4, 3.4, .95); L([1.8, 6.2, 2, 6, 1.8][i % 5], 6.3, i % 3 ? 0 : .3, 0); } });
+for (const x of [3, 11, 20, 29, 39, 48]) emerg.push({ x, y: 2.75, z: 11.15, s: 0 }); ROOMS.forEach(R => { const [x, z] = at(R, 7.2, .18); emerg.push({ x, y: 2.75, z, s: R.i }); if (R.w * R.d > 95) { const [a, b] = at(R, 1, 7.82); emerg.push({ x: a, y: 2.75, z: b, s: R.i }); } });
 export function light(p, n) { const o = [.02, .02, .022, .02]; const go = (l, pow, c, em) => { const a = cellAt(p.x, p.z), b = cellAt(l.x, l.z); if (a && b && a.i !== b.i) return; const dx = l.x - p.x, dy = l.y - p.y, dz = l.z - p.z, d2 = dx * dx + dy * dy + dz * dz, d = Math.sqrt(d2), v = pow / (d2 + .5) * ((n ? Math.max(0, (dx * n.x + dy * n.y + dz * n.z) / d) : .55) + .15); if (em) o[3] += v; else for (let i = 0; i < 3; i++) o[i] += v * c[i]; }; for (const l of lamps) if (l.on) go(l, 2.4 * l.on, l.c); for (const e of emerg) go(e, 1, 0, 1); return o; }
 
 // ---------- materials ----------
-export const DIM = .62;
+export const DIM = .43;
 export const power = Array.from({ length: 11 }, () => ({ value: 1 })), red = Array.from({ length: 11 }, () => ({ value: 0 })), tint = { value: new THREE.Color(1, 1, 1) };
 export function lit(m, dyn, s = 0) {          // adds baked light (static) or a light probe (moving) to a standard material
   if (dyn) m.userData.amb = { value: new THREE.Color(.1, .1, .1) };
@@ -133,7 +136,7 @@ export function lit(m, dyn, s = 0) {          // adds baked light (static) or a 
     if (!dyn) q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 bake; varying vec4 vBk;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBk=vec4(bake*bake*4.);');
     q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\n' + (dyn ? 'uniform vec3 uAmb;' : 'uniform float uP,uE; uniform vec3 uT; varying vec4 vBk;'))
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
-      vec3 bl = ${dyn ? 'uAmb*(.62+.48*dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz))' : 'vBk.rgb*uP*uT*.62+vec3(1.,.09,.05)*vBk.a*uE+vec3(.002,.0028,.004)'};
+      vec3 bl = ${dyn ? 'uAmb*(.62+.48*dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz))' : 'vBk.rgb*uP*uT*.43+vec3(1.,.09,.05)*vBk.a*uE+vec3(.002,.0028,.004)'};
       radiance *= min(1.8, dot(bl,vec3(.4))*2.4); iblIrradiance = vec3(0.);
       reflectedLight.indirectDiffuse += bl*diffuseColor.rgb*mix(1.,.55,metalnessFactor)*mix(.4,1.,pow(saturate(dot(normal,nonPerturbedNormal)),5.));`);
   };
@@ -176,7 +179,7 @@ function model(name, x, y, z, ry = 0, o = {}) {
   let k = 0; g.traverse(c => { if (!c.isMesh) return; const key = name + '#' + k++; mats[key] ??= { glb: c.material }; const q = put(key, c.geometry, m.clone().multiply(c.matrixWorld)); q.computeBoundingBox(); bb.union(q.boundingBox); });
   if (o.col !== false) addCol(bb.min.x, Math.max(0, bb.min.y), bb.min.z, bb.max.x, bb.max.y, bb.max.z, true); return bb;
 }
-export const fromGlb = (m, o = {}) => new THREE.MeshStandardMaterial({ map: m.map, normalMap: m.normalMap, roughnessMap: m.roughnessMap, metalnessMap: m.metalnessMap, metalness: m.metalness, roughness: m.roughness, alphaTest: m.transparent ? .4 : 0, side: m.side, ...o });
+export const fromGlb = (m, o = {}) => new THREE.MeshStandardMaterial({ map: m.map, normalMap: m.normalMap, normalScale: m.normalScale.clone(), roughnessMap: m.roughnessMap, metalnessMap: m.metalnessMap, metalness: m.metalness, roughness: m.roughness, alphaTest: m.transparent ? .4 : 0, side: m.side, ...o });
 
 export function label(lines, { w = 512, h = 160, bg = '#d9d4c4', fg = '#15171a', bar, size = 64 } = {}) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
@@ -188,8 +191,8 @@ export function label(lines, { w = 512, h = 160, bg = '#d9d4c4', fg = '#15171a',
 
 export const glow = { lamp: [], shaft: [], red: null };
 export function buildWorld(scene, tex, models, baked) {
-  MODELS = models; const P = Math.PI, std = (k, o = {}) => ({ k, o });
-  Object.assign(mats, { wall: std('wall'), worn: std('worn'), plaster: std('plaster'), tile: std('tile', { roughness: .7 }), floor: std('floor', { roughness: .6 }), check: std('check', { roughness: .55 }), wood: std('wood', { roughness: .7 }), terra: std('terra', { roughness: .5 }), metal: std('metal', { metalness: .55 }), rust: std('rust', { metalness: .4 }), flat: { o: { roughness: .6 } }, steel: { o: { roughness: .35, metalness: .8 } } });
+  MODELS = models; group(scene, 0); const P = Math.PI, std = (k, o = {}) => ({ k, o });
+  Object.assign(mats, { wall: std('wall'), worn: std('worn'), plaster: std('plaster'), tile: std('tile', { roughness: .7 }), floor: std('floor', { roughness: .75, envMapIntensity: .3 }), check: std('check', { roughness: .7, envMapIntensity: .35 }), wood: std('wood', { roughness: .8, envMapIntensity: .35 }), terra: std('terra', { roughness: .8, envMapIntensity: .2 }), metal: std('metal', { metalness: .55 }), rust: std('rust', { metalness: .4 }), flat: { o: { roughness: .6 } }, steel: { o: { roughness: .35, metalness: .8 } } });
   const uvS = { wall: .4, worn: .36, plaster: .4, tile: .55, floor: .35, check: .35, metal: .5, wood: .42, terra: .6 }, ft = { check: [.5, .52, .52], floor: [.95, .93, .9], wood: [.42, .34, .28], terra: [.62, .66, .66] }, S = 1 / 3;
   for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
     const c = cells[z * W + x]; if (!c) continue; sec = c.i;
@@ -203,25 +206,29 @@ export function buildWorld(scene, tex, models, baked) {
   sec = 0; const yel = [.5, .36, .03], blk = [.05, .05, .05], st = [.16, .17, .18], M = model;
   for (const R of ROOMS) { const { x, z } = R.door; for (const s of [-1, 1]) box('flat', x + s, 0, z, .1, DOOR_H, 1.1, { tint: [.13, .14, .14] }); box('flat', x, DOOR_H - .08, z, 2, .08, 1.1, { tint: [.13, .14, .14], col: false }); for (const k of [-1, 1]) for (let i = 0; i < 8; i++) box('flat', x - .875 + i * .25, .002, z + k * .47, .25, .004, .08, { col: false, tint: i % 2 ? yel : blk }); }
   // skirting, rails and pipes along the hallway
-  for (const s of [0, 1]) { const z = s ? 13.97 : 11.03; for (const R of ROOMS) if (R.south === !!s) { const a = R.i % 5 === 1 ? 2 : R.x0 - 5.5 + .0, e = R.x0 + 2.95, b = Math.max(2, R.x0 - 4 + .05); box('flat', (b + e) / 2, 0, z, e - b, .12, .05, { col: false, tint: [.1, .09, .08] }); box('steel', (b + e) / 2, .92, s ? 13.9 : 11.1, e - b - .3, .05, .05, { col: false, tint: [.35, .33, .3] }); } box('flat', 46.5, 0, z, 4.9, .12, .05, { col: false, tint: [.1, .09, .08] }); }
+  for (const s of [0, 1]) { const z = s ? 13.97 : 11.03; let b = 2; for (const e of [...ROOMS.filter(R => R.south === !!s).map(R => R.door.x), 49.95]) { const q = Math.min(48.95, e - 1.05); box('flat', (b + q) / 2, 0, z, q - b, .12, .05, { col: false, tint: [.1, .09, .08] }); box('steel', (b + q) / 2, .92, s ? 13.9 : 11.1, q - b - .3, .05, .05, { col: false, tint: [.35, .33, .3] }); b = e + 1.05; } }
   for (const [y, z, r, m] of [[2.92, 11.24, .09, 'rust'], [2.72, 11.16, .045, 'metal'], [2.95, 13.74, .11, 'metal']]) pipe(m, 2, y, z, 49, y, z, r, { col: true });
   M('industrial_storage_cart', 3.2, 0, 11.6, 0, { s: .72 }); M('multi_cleaner_5_litre', 3, .99, 11.6, .4, { col: false }); M('bleach_bottle', 3.35, .99, 11.62, 1, { col: false }); M('all_purpose_cleaner', 3.5, .99, 11.5, .2, { col: false }); M('wooden_bucket_02', 2.5, 0, 13.3, .3); M('WetFloorSign_01', 20.3, 0, 13.3, 1.2); M('plastic_broom', 2.35, .05, 12.55, P / 2, { col: false }); M('dustpan', 2.6, 0, 12.1, .6, { col: false });
   M('korean_fire_extinguisher_01', 11.5, 0, 13.6, P); M('trashbag', 29.4, 0, 11.5, 1); M('trashbag', 29.9, 0, 11.55, 2.6); M('cardboard_box_01', 38.4, 0, 13.5, .5); M('cardboard_box_01', 38.45, .33, 13.5, 1.1); M('painted_wooden_chair_01', 20.4, 0, 11.45, 0); M('fire_alarm', 11.5, 1.6, 11.03, 0, { col: false }); M('fire_alarm', 38.5, 1.6, 11.03, 0, { col: false }); M('wall_clock', 20.5, 2.25, 11.03, 0, { col: false, s: 1.4 }); M('security_camera_01', 47.9, 2.55, 11.35, -P / 2 - .5, { col: false });
   for (const z of [10.95, 14.05]) box('flat', 48.99, 0, z, .14, 2.45, .16, { tint: yel, col: false }); box('flat', 48.99, 2.3, 12.5, .14, .2, 3.2, { tint: yel, col: false }); box('steel', 52.9, .9, 12.5, .05, .06, 2.4, { col: false, tint: [.5, .5, .5] });
   // rooms: furniture hugs the walls so the middle stays open
-  const F = (R, name, u, v, ry = 0, o = {}) => { const [x, z, t] = at(R, u, v); return M(name, x, o.y || 0, z, ry + t, o); }, B = (R, mat, u, y, v, w, h, d, o) => { const [x, z] = at(R, u, v); box(mat, x, y, z, w, h, d, o); };
+  const F = (R, name, u, v, ry = 0, o = {}) => { const [x, z, t] = atF(R, u, v); return M(name, x, o.y || 0, z, ry + t, o); }, B = (R, mat, u, y, v, w, h, d, o) => { const [x, z] = atF(R, u, v); box(mat, x, y, z, w, h, d, o); };
   const fit = [
     R => { F(R, 'metal_office_desk', 1.1, 2.2, -P / 2); F(R, 'television_02', 1, 2.5, P / 2 - .3, { y: .8, col: false }); F(R, 'metal_stool_02', 2.1, 2.1); F(R, 'metal_office_desk', 6.9, 4.4, P / 2); F(R, 'television_02', 7.05, 4.1, -P / 2 + .2, { y: .8, col: false }); F(R, 'drawer_cabinet', 7.6, 1.4, -P / 2); F(R, 'drawer_cabinet', .35, 5.2, P / 2); F(R, 'cardboard_box_01', .6, 7.4, .4); F(R, 'cardboard_box_01', .65, 7.4, 1, { y: .33 }); },
     R => { F(R, 'old_bed_frame', .75, 2.3, P / 2 * 0); F(R, 'ClassicNightstand_01', 1.6, 1.1 + .2); F(R, 'old_bed_frame', .75, 5, 0); F(R, 'vintage_day_bed', 7.4, 3, -P / 2); F(R, 'painted_wooden_cabinet', 7.55, 5.5, -P / 2); F(R, 'medical_box', 7.5, 5.5, P / 2, { y: 1.18, col: false }); },
-    R => { F(R, 'worn_metal_rack', .4, 1.6, P / 2); F(R, 'worn_metal_rack', .4, 2.6, P / 2); B(R, 'steel', .6, .86, 5, .9, .05, 2.2, { tint: [.5, .52, .54] }); for (const q of [-.4, .4]) for (const k of [-1, 1]) B(R, 'steel', .6 + q, 0, 5 + k, .05, .86, .05, { tint: st }); F(R, 'industrial_microscope', .55, 4.5, P / 2, { y: .91 }); F(R, 'medical_box', .6, 5.5, P / 2 + .2, { y: .91, col: false }); B(R, 'steel', 7.4, .86, 3, .9, .05, 2.2, { tint: [.5, .52, .54] }); for (const q of [-.4, .4]) for (const k of [-1, 1]) B(R, 'steel', 7.4 + q, 0, 3 + k, .05, .86, .05, { tint: st }); F(R, 'television_02', 7.45, 3.4, -P / 2, { y: .91, col: false }); for (let i = 0; i < 6; i++) { const [x, z] = at(R, 7.3, 2.1 + i * .13); pipe('flat', x, .91, z, x, 1.07, z, .025, { tint: [[.1, .5, .3], [.5, .1, .1], [.1, .2, .5]][i % 3] }); } F(R, 'metal_stool_02', 6.4, 2.6); },
-    R => { F(R, 'dining_table', .95, 3, P / 2); F(R, 'painted_wooden_chair_01', 1.95, 2.4, -P / 2); F(R, 'painted_wooden_chair_01', 1.95, 3.5, -P / 2 + .2); F(R, 'electric_stove', 7.6, 2, -P / 2); F(R, 'electric_stove', 7.6, 2.55, -P / 2); B(R, 'metal', 7.55, 0, 4, .8, .88, 2, { tint: [1.3, 1.3, 1.2] }); F(R, 'vintage_microwave', 7.5, 4, -P / 2, { y: .88 }); F(R, 'can_rusted', 7.5, 3.3, 0, { y: .88, col: false }); F(R, 'painted_wooden_cabinet', .4, 6, P / 2); },
-    R => { for (const v of [1.5, 3, 4.5]) F(R, 'wooden_bookshelf_worn', .35, v, P / 2); for (const v of [2.3, 3.8]) F(R, 'wooden_bookshelf_worn', 7.65, v, -P / 2); F(R, 'ArmChair_01', 7.2, 5.6, -P / 2 - .5); F(R, 'round_wooden_table_01', .95, 6.1, 0, { s: .8 }); },
+    R => { F(R, 'worn_metal_rack', .4, 1.6, P / 2); F(R, 'worn_metal_rack', .4, 2.6, P / 2); B(R, 'steel', .6, .86, 5, .9, .05, 2.2, { tint: [.5, .52, .54] }); for (const q of [-.4, .4]) for (const k of [-1, 1]) B(R, 'steel', .6 + q, 0, 5 + k, .05, .86, .05, { tint: st }); F(R, 'industrial_microscope', .55, 4.5, P / 2, { y: .91 }); F(R, 'medical_box', .6, 5.5, P / 2 + .2, { y: .91, col: false }); B(R, 'steel', 7.4, .86, 3, .9, .05, 2.2, { tint: [.5, .52, .54] }); for (const q of [-.4, .4]) for (const k of [-1, 1]) B(R, 'steel', 7.4 + q, 0, 3 + k, .05, .86, .05, { tint: st }); F(R, 'television_02', 7.45, 3.4, -P / 2, { y: .91, col: false }); for (let i = 0; i < 6; i++) { const [x, z] = atF(R, 7.3, 2.1 + i * .13); pipe('flat', x, .91, z, x, 1.07, z, .025, { tint: [[.1, .5, .3], [.5, .1, .1], [.1, .2, .5]][i % 3] }); } F(R, 'metal_stool_02', 6.4, 2.6); },
     R => { F(R, 'steel_frame_shelves_01', .4, 1.7, P / 2, { s: .1 }); F(R, 'metal_tool_chest', .5, 3.1, P / 2); B(R, 'rust', .55, .8, 5, .9, .09, 2, { tint: [.35, .3, .25] }); for (const k of [-.9, .9]) B(R, 'rust', .55, 0, 5 + k, .8, .8, .1, { tint: [.3, .28, .25] }); F(R, 'bench_vice_01', .7, 4.5, P / 2, { y: .98 }); F(R, 'portable_generator', 7.3, 2, -P / 2, { s: 1.2 }); F(R, 'wooden_crate_02', 7.3, 3.9, .1); F(R, 'wooden_crate_02', 7.35, 3.9, 0, { y: .46 }); F(R, 'Barrel_01', 7.5, 5.4, 1); F(R, 'Barrel_01', 7.5, 6, 2); },
+    R => { for (const v of [1.5, 3, 4.5]) F(R, 'wooden_bookshelf_worn', .35, v, P / 2); for (const v of [2.3, 3.8]) F(R, 'wooden_bookshelf_worn', 7.65, v, -P / 2); F(R, 'ArmChair_01', 7.2, 5.6, -P / 2 - .5); F(R, 'round_wooden_table_01', .95, 6.1, 0, { s: .8 }); },
+    R => { F(R, 'dining_table', .95, 3, P / 2); F(R, 'painted_wooden_chair_01', 1.95, 2.4, -P / 2); F(R, 'painted_wooden_chair_01', 1.95, 3.5, -P / 2 + .2); F(R, 'electric_stove', 7.6, 2, -P / 2); F(R, 'electric_stove', 7.6, 2.55, -P / 2); B(R, 'metal', 7.55, 0, 4, .8, .88, 2, { tint: [1.3, 1.3, 1.2] }); F(R, 'vintage_microwave', 7.5, 4, -P / 2, { y: .88 }); F(R, 'can_rusted', 7.5, 3.3, 0, { y: .88, col: false }); F(R, 'painted_wooden_cabinet', .4, 6, P / 2); },
     R => { F(R, 'Sofa_01', .5, 3.2, P / 2, { s: 1.15 }); F(R, 'CoffeeTable_01', 1.75, 3.2, P / 2, { s: .8 }); B(R, 'flat', 7.55, 0, 3, .6, .55, 1.5, { tint: [.14, .08, .045] }); F(R, 'Television_01', 7.55, 3, -P / 2, { y: .55 }); F(R, 'Rockingchair_01', 7.1, 5.3, -P / 2 - .6); F(R, 'ArmChair_01', .6, 5.6, P / 2 + .4); },
     R => { for (const v of [1.6, 2.75, 3.9, 5.05]) { F(R, 'steel_frame_shelves_01', .4, v, P / 2, { s: .1 }); F(R, 'cardboard_box_01', .42, v + .2, v, { y: .73, col: false }); F(R, 'cardboard_box_01', .42, v - .22, v * 2, { y: 1.31, col: false }); } for (const v of [1.9, 3.1, 4.3]) F(R, 'drawer_cabinet', 7.65, v, -P / 2); F(R, 'cardboard_box_01', 7.5, 5.5, .3); },
     R => { for (const [u, v] of [[1.3, 2], [1.3, 3.5], [1.3, 5], [6.9, 2.6], [6.9, 4.1]]) { F(R, 'SchoolDesk_01', u, v, P); F(R, 'SchoolChair_01', u + .05, v - .55, 0); } F(R, 'standing_chalkboard_01', 7.3, 6.2, -.5 - P / 2); },
     R => { F(R, 'Barrel_01', .5, 1.5); F(R, 'Barrel_01', .5, 2.15, 1); F(R, 'worn_metal_rack', .45, 3.4, P / 2); F(R, 'worn_metal_rack', .45, 4.5, P / 2); F(R, 'wooden_crate_02', 7.4, 2, .05); F(R, 'wooden_crate_02', 7.4, 2, 0, { y: .46 }); F(R, 'steel_frame_shelves_01', 7.55, 3.7, P / 2, { s: .1 }); F(R, 'cleaner_tin_01', 7.5, 3.5, 0, { y: .73, col: false }); F(R, 'trashbag', 7.5, 5, 1); F(R, 'trashbag', 7.3, 5.5, 2.4); }];
-  ROOMS.forEach((R, i) => { sec = R.i; fit[i](R); for (const u of [.02, 7.98]) { const [x, z] = at(R, u, 4); box('flat', x, 0, z, .04, .12, 8, { col: false, tint: [.1, .09, .08] }); } const [x, z] = at(R, 4, 7.98); box('flat', x, 0, z, 8, .12, .04, { col: false, tint: [.1, .09, .08] }); const [a, b] = at(R, 1.6, .2), [c] = at(R, 6.4, .2); pipe('rust', Math.min(R.x0, R.x0 + 8), 2.95, b, R.x0 + 8, 2.95, b, .07, { col: true }); });
+  ROOMS.forEach((R, i) => {
+    sec = R.i; fit[i](R); if (R.d > 11) { R.off = 5.4; fit[i](R); R.off = 0; }
+    if (R.w * R.d > 95) for (const v of R.d > 11 ? [3.1, 5.1] : [4.2]) for (const u of [2.75, 5.25]) { const [x, z] = at(R, u, v); box('worn', x, 0, z, .5, HH, .5, { tint: [.5, .48, .44] }); }
+    for (const u of [.02, 7.98]) { const [x] = at(R, u, 4); box('flat', x, 0, R.cz, .04, .12, R.d, { col: false, tint: [.1, .09, .08] }); } const [, z] = at(R, 4, 7.98), [, b] = at(R, 1.6, .2); box('flat', R.cx, 0, z, R.w, .12, .04, { col: false, tint: [.1, .09, .08] }); pipe('rust', R.x0, 2.95, b, R.x0 + R.w, 2.95, b, .07, { col: true });
+  });
   // lamps with a glowing tube and a soft cone of light below
   const cone = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: 2, blending: THREE.AdditiveBlending, uniforms: { k: { value: 1 }, col: { value: new THREE.Color() } }, vertexShader: 'varying vec3 n,v; varying float y; void main(){ n=normalMatrix*normal; vec4 p=modelViewMatrix*vec4(position,1.); v=-p.xyz; y=uv.y; gl_Position=projectionMatrix*p; }', fragmentShader: 'uniform float k; uniform vec3 col; varying vec3 n,v; varying float y; void main(){ float f=pow(abs(dot(normalize(n),normalize(v))),2.5); gl_FragColor=vec4(col*k*f*y*y*.085*smoothstep(.2,1.4,length(v)),1.); }' });
   for (const l of lamps) { sec = l.s; const w = l.rot ? 1.3 : .3, d = l.rot ? .3 : 1.3; box('flat', l.x, l.y + .03, l.z, w, .09, d, { col: false, tint: [.5, .5, .47] }); const g = new THREE.BoxGeometry(w - .1, .035, d - .1).translate(l.x, l.y + .012, l.z);
