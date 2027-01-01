@@ -1,6 +1,6 @@
 # Night janitor
 
-A first-person SCP horror game for VR headsets, computers and phones. Clean ten rooms, survive what lives in them, and take the elevator to the next floor. Play alone or with up to three friends.
+A first-person SCP horror game for VR headsets, computers and phones. Clean ten rooms, survive what lives in them, and take the elevator to the next floor. Play alone, with friends, or in the public VR lobby, up to eight together.
 
 ## Play in VR
 
@@ -39,19 +39,30 @@ Reach to the spot and squeeze the grip to take the tool. Let go and it clips bac
 | Soap bottle | Left side of your waist | Cover blood and dirty walls first and they come off more than twice as fast |
 | Scrubbing brush | Right side of your waist | Dirty walls |
 
+## The VR lobby
+
+Enter VR puts you straight into a public lobby: a big break room where you meet other players.
+
+- **The NIGHT SHIFT wall** has two gamemodes, each with an ENTER button at the bottom. Night shift is the SCP gamemode with everyone in the lobby. Alone is the same game by yourself. Push ENTER with your hand, or point at it and pull the trigger. If a shift is already running, ENTER puts you in it.
+- **The computer** has keys you press with your fingers, and three pages. Name changes the name other players see. Room makes a private room with a code, joins a friend's code, or goes back to the public lobby. Settings has turning, arm length, sound, less flashing and shaking, hiding your IP address, and whether you start in the public lobby.
+- Hold Y for two seconds during a shift to come back to the lobby.
+- If the person hosting leaves, you are moved to another lobby.
+
+The public lobby is open to anyone. Players connect directly to each other, so someone with the right tools could find your IP address. To avoid that, untick "Start in the public lobby" on the menu before you enter VR. You can then turn on "Hide my IP address" on the computer, which sends everything through a relay from the next time you join. It may fail to connect. Names are filtered for swearing, and there is no voice or text chat.
+
 ## Play with friends
 
-Up to four people can clean the same floor. Headsets, computers and phones can play together.
+Up to eight people can clean the same floor. Headsets, computers and phones can play together.
 
 1. Everyone opens the game from the same web address.
 2. One person presses Host a game and reads out the five-letter code.
-3. The others type the code, press Join, and then play. In a headset, join on the page first, then press Enter VR.
+3. The others type the code, press Join, and then play. In a headset, you can also type the code on the lobby computer.
 
 - You all see the same rooms, creatures and blood, and a mess one person cleans is clean for everyone.
 - When a teammate finishes a mess in your room you get its base pay, and your chain is topped up.
 - Run out of suits and you watch a teammate until somebody finishes a room. Then you come back with one suit. If everybody is out, the night is over.
-- The elevator leaves when everyone is inside.
-- Friends can join in the middle of a floor. If the host leaves, the game ends for everyone.
+- The elevator leaves when everyone is inside, or 25 seconds after the first person gets in.
+- Friends can join in the middle of a floor. If the host leaves, the shift ends for everyone.
 
 There is no voice or text chat, so use a call. The free public PeerJS server introduces players by code. After that your devices connect directly, or through a PeerJS relay when they cannot, so the others can see your IP address. Only share a code with people you know.
 
@@ -108,6 +119,7 @@ This game is released under [CC BY-SA 3.0](https://creativecommons.org/licenses/
 - [SCP-049](https://scp-wiki.wikidot.com/scp-049) by Gabriel Jade and djkaktus
 - [SCP-939](https://scp-wiki.wikidot.com/scp-939) by Adam Smascher and EchoFourDelta
 - [SCP-106](https://scp-wiki.wikidot.com/scp-106) by Dr Gears
+- The SCP Foundation emblem in the VR lobby is redrawn from the one by far2
 
 The 3D designs are this game's own, and SCP-173 does not copy the sculpture from its original photo. The other ten creatures were made for this game.
 

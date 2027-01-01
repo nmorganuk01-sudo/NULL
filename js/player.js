@@ -57,7 +57,7 @@ export class Player {
     this.hist.push(this.rig.position.clone().sub(start).divideScalar(Math.max(dt, .004))); if (this.hist.length > 7) this.hist.shift();
     if (any) { const a = V(); this.hist.forEach(q => a.add(q)); a.divideScalar(this.hist.length); const s = a.length(); if (s > .4) this.vel.copy(a).multiplyScalar(Math.min(1.15 * s, 6.5) / s); }
     for (const h of this.hands) h.was = h.touch;
-    this.sync(true); if (this.head.y < -2) this.spawn(3.6, 12.5, -Math.PI / 2, true);
+    this.sync(true); if (this.head.y < -2) { if (G.state === 'lobby') this.spawn(98, 16, 0, true); else this.spawn(3.6, 12.5, -Math.PI / 2, true); }
     const fwd = V(0, 0, -1).applyQuaternion(this.hq).applyAxisAngle(UP, this.rig.rotation.y), y = Math.atan2(-fwd.x, -fwd.z); this.draw(dt, y, 1.15 * this.arm / 1.2, .2, V(0, 0, 0));
   }
   updateFlat(dt, k) {

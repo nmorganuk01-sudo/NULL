@@ -16,6 +16,9 @@ export const cells = new Array(W * H).fill(null);
 const fill = (r, v) => { for (let z = r[1]; z < r[1] + r[3]; z++) for (let x = r[0]; x < r[0] + r[2]; x++) cells[z * W + x] = v; };
 [HALL, CAB, ...ROOMS].forEach(r => fill(r.r, r)); gaps.forEach(d => fill(d, DOORW));
 export const cellAt = (x, z) => (x < 0 || z < 0 || x >= W || z >= H) ? null : cells[(z | 0) * W + (x | 0)];
+// the VR lobby is a separate room far to the east, lit by its own lamps
+export const LB = { x0: 90, x1: 106, z0: 5, z1: 21, h: 5.2, lamps: [[94, 5.05, 8.6], [102, 5.05, 8.6], [98, 5.05, 13], [94, 5.05, 17.6], [102, 5.05, 17.6]] };
+export function lobbyLight(p, n) { const c = [1, .87, .68], o = [.03, .03, .034]; let s = 0; for (const [x, y, z] of LB.lamps) { const dx = x - p.x, dy = y - p.y, dz = z - p.z, d2 = dx * dx + dy * dy + dz * dz, d = Math.sqrt(d2) || 1; s += 21 / (d2 + 3) * ((n ? Math.max(0, (dx * n.x + dy * n.y + dz * n.z) / d) : .55) + .17); } return o.map((v, i) => v + s * c[i]); }
 export const roomAt = p => cellAt(p.x, p.z);
 // Room-local spot. u runs along the door wall and v away from it, both 0-8 whatever the size of the room: places near a wall keep their distance to it and the middle stretches. Returns [x, z, turn].
 const fold = (q, L, a) => q < a ? q : q > 8 - a ? L - 8 + q : a + (q - a) / (8 - 2 * a) * (L - 2 * a), put2 = (R, u, v) => R.south ? [R.x0 + R.w - u, 15 + v, Math.PI] : [R.x0 + u, 10 - v, 0];
@@ -128,7 +131,7 @@ export function light(p, n) { const o = [.02, .02, .022, .02]; const go = (l, po
 
 // ---------- materials ----------
 export const DIM = .43;
-export const power = Array.from({ length: 11 }, () => ({ value: 1 })), red = Array.from({ length: 11 }, () => ({ value: 0 })), tint = { value: new THREE.Color(1, 1, 1) };
+export const power = Array.from({ length: 12 }, () => ({ value: 1 })), red = Array.from({ length: 12 }, () => ({ value: 0 })), tint = { value: new THREE.Color(1, 1, 1) };
 export function lit(m, dyn, s = 0) {          // adds baked light (static) or a light probe (moving) to a standard material
   if (dyn) m.userData.amb = { value: new THREE.Color(.1, .1, .1) };
   const old = m.onBeforeCompile;
@@ -146,6 +149,7 @@ export function lit(m, dyn, s = 0) {          // adds baked light (static) or a 
 }
 const grid = new Float32Array(W * H * 4);
 export function probe(p, color) {
+  if (p.x > 80) { const v = lobbyLight(p); return color.setRGB(v[0] * DIM, v[1] * DIM, v[2] * DIM); }
   const c = cellAt(p.x, p.z); if (!c) return color.setRGB(.01, .01, .012); const s = c.i, P = power[s].value * DIM, E = red[s].value, fx = p.x - .5, fz = p.z - .5, x0 = Math.floor(fx), z0 = Math.floor(fz); let r = 0, g = 0, b = 0, e = 0, w = 0;
   for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const q = cellAt(x0 + i, z0 + j); if (!q || q.i !== s) continue; const k = (i ? fx - x0 : 1 - fx + x0) * (j ? fz - z0 : 1 - fz + z0) + .001, o = ((z0 + j) * W + x0 + i) * 4; r += grid[o] * k; g += grid[o + 1] * k; b += grid[o + 2] * k; e += grid[o + 3] * k; w += k; }
   if (!w) return color.setRGB(.01, .01, .012); w = 1 / w; const T = tint.value; return color.setRGB(r * w * P * T.r + e * w * E + .003, g * w * P * T.g + e * w * E * .09 + .004, b * w * P * T.b + e * w * E * .05 + .005);
