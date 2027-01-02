@@ -32,7 +32,7 @@ function retarget(name, bones, order, rest) {                 // both rigs rest 
 export class Body {
   constructor(G, name, { tint, scale = 1, still } = {}) {
     this.g = new THREE.Group(); this.name = name; const m = this.model = skClone(G.mod[name]); m.scale.setScalar(scale); this.g.add(m); this.k = scale; this.mats = []; this.bones = {}; this.order = []; this.skins = [];
-    m.traverse(o => { if (o.isBone) { const n = bn(o); this.bones[n] = o; this.order.push(n); } if (o.isSkinnedMesh) { o.frustumCulled = false; o.castShadow = true; this.skins.push(o); const q = this.add(WD.fromGlb(o.material)); if (tint) q.color.set(tint); q.normalScale.set(1.25, 1.25); o.material = q; } });
+    m.traverse(o => { if (o.isBone) { const n = bn(o); this.bones[n] = o; this.order.push(n); } if (o.isSkinnedMesh) { o.frustumCulled = false; o.castShadow = true; this.skins.push(o); const q = this.add(WD.fromGlb(o.material)); if (tint) q.color.set(tint); { const s = Math.sign(q.normalScale.x) || 1, t = Math.sign(q.normalScale.y) || 1; q.normalScale.set(1.25 * s, 1.25 * t); } o.material = q; } });
     m.scale.setScalar(1); m.updateMatrixWorld(true); this.rest = {}; this.base = {}; for (const n of this.order) { this.rest[n] = wpos(this.bones[n]); this.base[n] = this.bones[n].position.clone(); } m.scale.setScalar(scale); m.updateMatrixWorld(true); this.hp = this.rest.Head;
     if (!still && this.bones.LeftArm) { this.mix = new THREE.AnimationMixer(m); this.act = {}; for (const a of retarget(name, this.bones, this.order, this.rest)) { const q = this.act[a.name] = this.mix.clipAction(a); q.play(); q.setEffectiveWeight(a.name === 'idle' ? 1 : 0); } this.cur = 'idle'; this.mix.update(Math.random() * 3); }
   }

@@ -1,6 +1,6 @@
 # Night janitor
 
-A first-person SCP horror game for VR headsets, computers and phones. Clean ten rooms, survive what lives in them, and take the elevator to the next floor. Play alone, with friends, or in the public VR lobby, up to eight together.
+A first-person SCP horror game for VR headsets, computers and phones. Clean ten rooms, survive what lives in them, and take the elevator to the next floor. Play alone, with friends, or in the public VR lobby, up to eight together. Or switch sides and be the SCP.
 
 ## Play in VR
 
@@ -25,7 +25,7 @@ Run this here, then open http://localhost:8000
 | Dust, mop, scrub | Grab the tool from your body and sweep | Hold click on the mess | Hold a finger on the mess |
 | Soap | Grab the bottle, aim, pull the trigger | F or right click | Hold Soap |
 | Litter and notes | Squeeze grip, let go over the bin | Click to pick up, click to throw | Tap, then tap to throw |
-| Choose an upgrade | Touch a card, or point and pull the trigger | 1, 2, 3 or click | Tap |
+| Choose a card | Touch it, or point and pull the trigger | Number keys or click | Tap |
 | Fallen chair | Hold trigger or grip near it with an empty hand | Hold click | Hold a finger on it |
 
 ### Your tools in VR
@@ -39,12 +39,45 @@ Reach to the spot and squeeze the grip to take the tool. Let go and it clips bac
 | Soap bottle | Left side of your waist | Cover blood and dirty walls first and they come off more than twice as fast |
 | Scrubbing brush | Right side of your waist | Dirty walls |
 
+Your hands, and whatever they hold, stop at walls and furniture. In VR the right stick, pushed up or down, makes your arms longer or shorter.
+
+## Be the SCP
+
+Choose it on the lobby wall in VR, or with the red button on the menu. You pick one of five, then have five minutes to catch six janitors.
+
+| You are | Catching someone | Power |
+|---|---|---|
+| SCP-096 | Pulls them in half. In VR take hold with both hands and pull them apart yourself | Rage: run far faster for six seconds |
+| SCP-173 | Snaps their neck | Blink: everyone blinks, and you are beside the nearest one |
+| SCP-106 | Drags them through the floor | Sink: rise behind the nearest janitor |
+| SCP-049 | One touch, then it operates | Blackout: the lights go out for nine seconds |
+| SCP-939 | Shakes them to pieces | Hunt: hear everyone through the walls for eight seconds |
+
+| | VR | Computer | Phone |
+|---|---|---|---|
+| Move | Left stick, right stick turns | WASD, Shift to run | Left thumb |
+| Catch | Grab or hit them with your hands | Click | Grab |
+| Power | A or X | F or right click | The button with its name |
+
+- Other players are the janitors. Two people can be SCPs at once. If nobody else is on the floor, six computer-controlled night staff fill in until a player joins.
+- Nobody dies from looking at a player SCP-096. Only its hands are dangerous.
+- Janitors can fight back: a squirt of soap in the face slows an SCP down. They are safe near the start of the hallway, and rooms do not lock while an SCP player is hunting.
+
+## Three maps
+
+Everyone in the room has a vote: press a picture on the screen in the lobby, or on the menu. The most votes wins, and a tie is settled at random.
+
+- **Site-19**, the long corridor.
+- **Flooded tunnels**, with loops behind the rooms to run around.
+- **Ward 13**, an abandoned hospital with a big waiting hall in the middle.
+
 ## The VR lobby
 
 Enter VR puts you straight into a public lobby: a big break room where you meet other players.
 
-- **The NIGHT SHIFT wall** has two gamemodes, each with an ENTER button at the bottom. Night shift is the SCP gamemode with everyone in the lobby. Alone is the same game by yourself. Push ENTER with your hand, or point at it and pull the trigger. If a shift is already running, ENTER puts you in it.
-- **The computer** has keys you press with your fingers, and three pages. Name changes the name other players see. Room makes a private room with a code, joins a friend's code, or goes back to the public lobby. Settings has turning, arm length, sound, less flashing and shaking, hiding your IP address, and whether you start in the public lobby.
+- **The NIGHT SHIFT wall** has two gamemodes, each with an ENTER button at the bottom. Night shift is on the left and Be the SCP is on the right. Push ENTER with your hand, or point at it and pull the trigger. If a shift is already running, ENTER puts you in it.
+- **The map screen** is on the left. Press the map you want.
+- **The computer** is on the right. It has keys you press with your fingers, and three pages. Name changes the name other players see. Room makes a private room with a code, joins a friend's code, goes back to the public lobby, or starts a night shift alone. Settings has turning, arm length, sound, less flashing and shaking, hiding your IP address, and whether you start in the public lobby.
 - Hold Y for two seconds during a shift to come back to the lobby.
 - If the person hosting leaves, you are moved to another lobby.
 
@@ -123,4 +156,4 @@ This game is released under [CC BY-SA 3.0](https://creativecommons.org/licenses/
 
 The 3D designs are this game's own, and SCP-173 does not copy the sculpture from its original photo. The other ten creatures were made for this game.
 
-Bodies were built from the CC0 MakeHuman base mesh and shapes, then sculpted, painted and baked in Blender by script. The building's light was calculated in Blender Cycles. Furniture, surfaces and reflections are CC0 assets from https://polyhaven.com. Walking uses the Mixamo X Bot rig from the three.js examples. Engine: three.js (MIT). Multiplayer connections: PeerJS (MIT).
+Bodies were built from the CC0 MakeHuman base mesh and shapes, then sculpted, painted and baked in Blender by script. The building's light, on all three maps, was calculated in Blender Cycles. Furniture, surfaces and reflections are CC0 assets from https://polyhaven.com. Walking uses the Mixamo X Bot rig from the three.js examples. Engine: three.js (MIT). Multiplayer connections: PeerJS (MIT).

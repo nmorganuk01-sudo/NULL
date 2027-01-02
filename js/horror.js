@@ -4,7 +4,7 @@ import * as WD from './world.js';
 import { Body, hair, walk } from './actors.js';
 import { Gore, low } from './gore.js';
 import { unseeded } from './net.js';
-import { suitColors, suitMat } from './avatar.js';
+import { suitColors, suitMat } from './suit.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0], t1 = V(), t2 = V(), still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 const RED = ['#2c0302', '#3d0503', '#1d0201', '#4a0704'];

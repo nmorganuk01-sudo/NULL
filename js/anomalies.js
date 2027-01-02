@@ -5,7 +5,7 @@ import { Body, hair, walk, mesh, dyn } from './actors.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a), UP = V(0, 1, 0), cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), t1 = V(), t2 = V(), t3 = V(), hd = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), ang = a => Math.atan2(Math.sin(a), Math.cos(a)), E = new THREE.Euler(), Q = new THREE.Quaternion();
 const inR = (R, p, m = .5) => { p.x = cl(p.x, R.x0 + m, R.x0 + R.w - m); p.z = cl(p.z, R.z0 + m, R.z0 + R.d - m); };
 
-class Anomaly {
+export class Anomaly {
   constructor(G) { this.G = G; this.g = new THREE.Group(); this.mats = []; this.amb = new THREE.Color(); this.fear = 0; this.cols = []; }
   part(model, name) {
     let src; this.G.mod[model].traverse(c => { if (name ? c.name === name : c.isMesh) src ??= c; }); const L = []; src.traverse(c => c.isMesh && L.push(c));
